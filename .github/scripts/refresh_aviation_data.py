@@ -1,71 +1,90 @@
+import gzip
 import json
-import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 
-ICAOS = [
-    "OIIE", "OIII", "OIMM", "OISS", "OIFM", "OITT", "OIKB", "OIAW",
-    "OIBK", "OIZH", "OIBB", "OIKK", "OIGG", "OINZ", "OITY",
-    "OMDB", "OTHH", "OKBK", "LTFM", "ORBI", "OEJN", "OMAA", "OOMS",
-    "OPIS", "UBBB", "EGLL", "LFPG", "EDDF", "KJFK", "KLAX", "RJTT"
-]
-BASE = "https://aviationweather.gov/api/data/"
-HEADERS = {"User-Agent": "PILOT-ATC-Information-Center/1.0.1 (aviation weather display)"}
+BASE = "https://aviationweather.gov"
+HEADERS = {
+    "User-Agent": "PILOT-ATC-Information-Center/1.0.2 (worldwide aviation weather cache)"
+}
 
-def fetch(endpoint, params):
-    url = BASE + endpoint + "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers=HEADERS)
-    try:
-        with urllib.request.urlopen(req, timeout=35) as response:
-            if response.status == 204:
-                return []
-            payload = response.read().decode("utf-8")
-            return json.loads(payload) if payload.strip() else []
-    except Exception as exc:
-        print(f"WARNING: {endpoint} request failed: {exc}")
-        return []
+def download(url, timeout=90):
+    request = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        if response.status != 200:
+            raise RuntimeError(f"HTTP {response.status} for {url}")
+        return response.read()
 
-def index_reports(rows, field_candidates):
+def local_name(tag):
+    return tag.rsplit("}", 1)[-1].lower()
+
+def parse_global_cache(filename, record_tag, raw_fields):
+    url = f"{BASE}/data/cache/{filename}"
+    compressed = download(url)
+    xml_bytes = gzip.decompress(compressed)
+    root = ET.fromstring(xml_bytes)
     indexed = {}
-    if not isinstance(rows, list):
-        return indexed
-    for row in rows:
-        if not isinstance(row, dict):
+    for record in root.iter():
+        if local_name(record.tag) != record_tag.lower():
             continue
-        icao = str(row.get("icaoId") or row.get("stationId") or row.get("station") or "").upper()
-        raw = ""
-        for field in field_candidates:
-            value = row.get(field)
-            if isinstance(value, str) and value.strip():
-                raw = value.strip()
-                break
-        if icao and raw:
+        fields = {}
+        for child in record.iter():
+            name = local_name(child.tag)
+            if child.text and child.text.strip():
+                fields[name] = child.text.strip()
+        icao = (fields.get("station_id") or fields.get("icao_id") or
+                fields.get("station") or "").upper()
+        raw = next((fields.get(k.lower()) for k in raw_fields
+                    if fields.get(k.lower())), None)
+        if icao and raw and len(icao) == 4:
             indexed[icao] = raw
+    if not indexed:
+        raise RuntimeError(f"No {record_tag} records parsed from {filename}")
     return indexed
 
+def fetch_sigmets():
+    url = f"{BASE}/api/data/isigmet?format=json"
+    try:
+        payload = json.loads(download(url, timeout=60).decode("utf-8"))
+    except Exception as exc:
+        print(f"WARNING: SIGMET request failed: {exc}")
+        return []
+    output = []
+    if isinstance(payload, list):
+        for item in payload:
+            if isinstance(item, dict):
+                raw = next((item.get(k) for k in
+                    ("rawAirSigmet", "rawSigmet", "rawText", "raw")
+                    if isinstance(item.get(k), str) and item.get(k).strip()), None)
+                if raw:
+                    output.append(raw.strip())
+    return output
+
 def main():
-    ids = ",".join(ICAOS)
-    metars = fetch("metar", {"ids": ids, "format": "json"})
-    tafs = fetch("taf", {"ids": ids, "format": "json"})
-    sigmets = fetch("isigmet", {"format": "json"})
+    # NOAA/NWS recommends its complete cache files for broad/global datasets.
+    # This avoids a fixed list of airports and avoids browser-to-NOAA requests.
+    metars = parse_global_cache(
+        "metars.cache.xml.gz", "METAR", ("raw_text", "raw_ob", "raw")
+    )
+    tafs = parse_global_cache(
+        "tafs.cache.xml.gz", "TAF", ("raw_text", "raw_taf", "raw")
+    )
+    sigmets = fetch_sigmets()
     data = {
         "source": "AviationWeather.gov / NOAA-NWS",
+        "coverage": "Worldwide current reports available in the official cache",
         "updatedAt": datetime.now(timezone.utc).isoformat(),
-        "metar": index_reports(metars, ["rawOb", "rawText", "raw"]),
-        "taf": index_reports(tafs, ["rawTAF", "rawTaf", "rawText", "raw"]),
-        "sigmet": []
+        "metar": metars,
+        "taf": tafs,
+        "sigmet": sigmets
     }
-    if isinstance(sigmets, list):
-        for item in sigmets:
-            if isinstance(item, dict):
-                raw = next((item.get(k) for k in ("rawAirSigmet", "rawSigmet", "rawText", "raw") if isinstance(item.get(k), str) and item.get(k).strip()), None)
-                if raw:
-                    data["sigmet"].append(raw.strip())
-    if not data["metar"] and not data["taf"]:
-        raise RuntimeError("Aviation Weather Center returned no METAR or TAF records; refusing to publish an empty feed.")
-    with open("/tmp/aviation.json", "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"Published candidate feed: {len(data['metar'])} METAR, {len(data['taf'])} TAF, {len(data['sigmet'])} SIGMET")
+    with open("/tmp/aviation.json", "w", encoding="utf-8") as output:
+        json.dump(data, output, ensure_ascii=False, separators=(",", ":"))
+    print(
+        f"Worldwide feed ready: {len(metars)} METAR, "
+        f"{len(tafs)} TAF, {len(sigmets)} SIGMET"
+    )
 
 if __name__ == "__main__":
     main()
