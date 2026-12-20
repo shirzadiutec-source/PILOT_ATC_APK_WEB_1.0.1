@@ -214,11 +214,13 @@ class _WeatherPageState extends State<WeatherPage> {
         textCapitalization: TextCapitalization.characters,
         decoration: InputDecoration(
           filled: true, fillColor: navy2, prefixIcon: const Icon(Icons.search, color: gold),
-          hintText: 'ICAO code e.g. OIII',
+          hintText: 'Any ICAO code e.g. OIII / KJFK / EGLL',
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
         onSubmitted: (_) => setState(() {}),
       ),
+      const SizedBox(height: 5),
+      const Text('پوشش جهانی گزارش‌های موجود؛ کد چهارحرفی ICAO فرودگاه را وارد کنید.', style: TextStyle(color: Colors.white60, fontSize: 11)),
       const SizedBox(height: 12),
       Wrap(spacing: 8, children: ['METAR','TAF','SIGMET'].map((v) =>
         ChoiceChip(label: Text(v), selected: _kind == v,
