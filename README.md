@@ -1,34 +1,32 @@
-# PILOT ATC — release source 1.0.0
+# PILOT ATC — release source 1.0.1
 
-## Included in this source package
-- Settings → About App: the supplied Persian creator line, Creator, Radar controller and email.
-- Store screen with three selectable folders: AVIATION BOOKS, PILOT ACCESSORY and TRAINING MATERIAL, with the requested COMING SOON notice.
-- Weather and NOTAM screens include English and Persian interpretation sections and a language selector for Arabic, Chinese, French, German, Hindi, Italian, Japanese, Portuguese, Russian, Spanish and Turkish.
-- Android launcher icon: navy square with a gold circular outline and a simple gold top-view aircraft. App label: `Pilot ATC`.
-- GitHub Actions workflow builds a release APK, runs `flutter analyze`, and uploads `pilot-atc-final-apk`.
+## Administrator portal (new)
+A responsive web-based CMS is available at `/admin/` after GitHub Pages deployment. It supports:
+- Supabase Auth administrator sign-in.
+- Upload, list, edit and delete PDF reference documents.
+- Categorize references (ICAO Annexes, ICAO Documents, Manuals, AIP, Training, etc.).
+- Create, publish, edit and delete daily updates.
+- Row Level Security policies so only registered administrators can modify content.
 
-## Important production limitations
-This package targets Android APK and Web only in version 1.0. iOS is intentionally excluded and reserved for version 2.0. This package implements the app-side UI and selection controls. It does **not** contain a connected CMS, admin upload portal, product database, or file storage. Adding products without publishing a new app version requires an owner-controlled online backend/CMS and secure admin access. No CMS project, endpoint, or credentials were supplied, so this cannot truthfully be marked complete or live in this source package.
+### One-time Supabase setup
+1. Open the Supabase project connected to this app.
+2. Open **SQL Editor → New query**.
+3. Copy and run the complete script in `supabase/schema.sql`.
+4. In **Authentication → Users**, create the administrator account using an email address you control. Disable email confirmation for this manually created account if the project requires it.
+5. Copy that user's UUID from the Users page.
+6. In SQL Editor, run the following after replacing the placeholder with the UUID:
+   `insert into public.admin_users(user_id) values ('YOUR-AUTH-USER-UUID');`
+7. Open the deployed administrator portal and sign in with that email and the password you set in Supabase Auth.
 
-Likewise, selecting another interpretation language updates the selected language in the UI; actual machine translation requires a translation API/service. Live METAR/TAF/SIGMET and NOTAM feeds are not connected in this project. The app must not be used as an operational source until official data services are integrated and validated.
+Do not put a Supabase Secret/service_role key or any account password in this repository. The browser portal uses only the Publishable key. The SQL schema creates a public read path for reference metadata and published updates, while write access is restricted to administrator accounts. PDF objects are in the public-read `reference-files` bucket; only admins can upload, update or delete them.
 
-## Build on GitHub
-1. Place the contents of `PILOT_ATC_Flutter_MVP` at the root of the repository (including `.github/workflows/build-apk.yml`).
-2. Push to `main` or `master`, or run **Actions → Build Pilot ATC APK → Run workflow**.
-3. When the workflow succeeds, download the `pilot-atc-final-apk` artifact from that run.
+## Existing app features
+- Android APK and Web app are built with Flutter.
+- Weather feed currently reads the separate `live-data` branch.
+- NOTAM source integration is not yet complete; operational use must rely on official AIS/NOTAM channels.
+- The admin CMS is the first management layer. The Flutter app's Reference and Daily Updates screens still need to be connected to the CMS tables so published changes appear in the app.
 
-The Android workflow creates `build/app/outputs/flutter-apk/app-release.apk`. A separate GitHub Pages workflow builds and deploys the Web version.
-
-## Local build
-Requires Flutter stable and Android SDK:
-```bash
-flutter pub get
-dart run flutter_launcher_icons
-flutter analyze
-flutter build apk --release
-```
-
-## Platforms in version 1.0
-- Android: release APK.
-- Web: GitHub Pages deployment (requires repository Settings → Pages → Build and deployment → Source = GitHub Actions).
-- iOS: intentionally not generated in version 1.0; planned for version 2.0.
+## Build and deployment
+- `.github/workflows/build-apk.yml` builds the Android release APK.
+- `.github/workflows/build-web.yml` builds Flutter Web, copies the admin portal into `/admin/`, and deploys both through GitHub Pages.
+- GitHub repository **Settings → Pages → Build and deployment → Source** must be set to **GitHub Actions**.
