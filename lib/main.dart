@@ -58,6 +58,148 @@ class _ShellState extends State<Shell> {
   }
 }
 
+
+class IranUtcClock extends StatefulWidget {
+  const IranUtcClock({super.key});
+  @override
+  State<IranUtcClock> createState() => _IranUtcClockState();
+}
+class _IranUtcClockState extends State<IranUtcClock> {
+  late Timer _timer;
+  DateTime _nowUtc = DateTime.now().toUtc();
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() => _nowUtc = DateTime.now().toUtc());
+    });
+  }
+  @override
+  void dispose() { _timer.cancel(); super.dispose(); }
+  String _two(int value) => value.toString().padLeft(2, '0');
+  @override
+  Widget build(BuildContext context) {
+    final iran = _nowUtc.add(const Duration(hours: 3, minutes: 30));
+    final g = iran.year.toString() + '/' + _two(iran.month) + '/' + _two(iran.day);
+    final j = _jalaliDate(iran.year, iran.month, iran.day);
+    final iranTime = _two(iran.hour) + ':' + _two(iran.minute) + ':' + _two(iran.second);
+    final utcTime = _two(_nowUtc.hour) + ':' + _two(_nowUtc.minute) + ':' + _two(_nowUtc.second);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+      decoration: BoxDecoration(color: navy2, borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: cyan.withOpacity(.28))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: const [Icon(Icons.schedule, color: gold, size: 17), SizedBox(width: 7),
+          Text('WORLD CLOCK', style: TextStyle(color: gold, fontWeight: FontWeight.bold, letterSpacing: 1, fontSize: 11))]),
+        const SizedBox(height: 10),
+        Row(children: [
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('IRAN LOCAL TIME  •  UTC+3:30', style: TextStyle(color: cyan, fontSize: 9, fontWeight: FontWeight.bold)),
+            Text(iranTime, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+          ])),
+          Container(width: 1, height: 42, color: Colors.white24),
+          const SizedBox(width: 13),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('UTC / ZULU', style: TextStyle(color: cyan, fontSize: 9, fontWeight: FontWeight.bold)),
+            Text(utcTime, style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w900)),
+          ])),
+        ]),
+        const SizedBox(height: 8),
+        Text('Gregorian: ' + g + '     |     شمسی: ' + j, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+      ]),
+    );
+  }
+}
+String _jalaliDate(int gy, int gm, int gd) {
+  const gdm = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
+  final gy2 = gm > 2 ? gy + 1 : gy;
+  int days = 355666 + 365 * gy + ((gy2 + 3) ~/ 4) - ((gy2 + 99) ~/ 100) +
+      ((gy2 + 399) ~/ 400) + gd + gdm[gm - 1];
+  int jy = -1595 + 33 * (days ~/ 12053);
+  days %= 12053;
+  jy += 4 * (days ~/ 1461);
+  days %= 1461;
+  if (days > 365) { jy += (days - 1) ~/ 365; days = (days - 1) % 365; }
+  final jm = days < 186 ? 1 + days ~/ 31 : 7 + (days - 186) ~/ 30;
+  final jd = 1 + (days < 186 ? days % 31 : (days - 186) % 30);
+  return jy.toString() + '/' + jm.toString().padLeft(2, '0') + '/' + jd.toString().padLeft(2, '0');
+}
+class HomeAirportSearch extends StatefulWidget {
+  const HomeAirportSearch({super.key});
+  @override
+  State<HomeAirportSearch> createState() => _HomeAirportSearchState();
+}
+class _HomeAirportSearchState extends State<HomeAirportSearch> {
+  final _controller = TextEditingController();
+  Map<String, dynamic> _onlineNames = {};
+  bool _loadingNames = false;
+  @override
+  void initState() { super.initState(); _loadAirportDirectory(); }
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  Future<void> _loadAirportDirectory() async {
+    setState(() => _loadingNames = true);
+    try {
+      final uri = Uri.parse('https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json');
+      final response = await http.get(uri).timeout(const Duration(seconds: 18));
+      if (response.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(response.bodyBytes));
+        if (data is Map && data['airportNames'] is Map && mounted) {
+          setState(() => _onlineNames = Map<String, dynamic>.from(data['airportNames']));
+        }
+      }
+    } catch (_) {
+      // Static airport directory remains available offline.
+    } finally { if (mounted) setState(() => _loadingNames = false); }
+  }
+  List<MapEntry<String, String>> get _matches {
+    final q = _controller.text.trim().toLowerCase();
+    if (q.length < 2) return [];
+    final all = <String, String>{...airportNames};
+    _onlineNames.forEach((key, value) { if (key is String && value != null) all[key] = value.toString(); });
+    return all.entries.where((e) => e.key.toLowerCase().contains(q) || e.value.toLowerCase().contains(q)).take(8).toList();
+  }
+  void _openWeather(String code) => Navigator.push(context, MaterialPageRoute(builder: (_) => WeatherPage(initialIcao: code)));
+  void _openNotam(String code) => Navigator.push(context, MaterialPageRoute(builder: (_) => NotamPage(initialIcao: code)));
+  @override
+  Widget build(BuildContext context) {
+    final matches = _matches;
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: navy2, borderRadius: BorderRadius.circular(16), border: Border.all(color: cyan.withOpacity(.25))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Row(children: [Icon(Icons.search, color: gold, size: 19), SizedBox(width: 7),
+          Text('AIRPORT & RESOURCE SEARCH', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 11))]),
+        const SizedBox(height: 8),
+        TextField(controller: _controller, onChanged: (_) => setState(() {}),
+          decoration: InputDecoration(
+            hintText: 'ICAO code, airport or city (e.g. OIII, Mehrabad, Dubai)',
+            hintStyle: const TextStyle(color: Colors.white54, fontSize: 11), filled: true, fillColor: navy,
+            prefixIcon: const Icon(Icons.travel_explore, color: cyan),
+            suffixIcon: IconButton(icon: const Icon(Icons.clear), onPressed: () { _controller.clear(); setState(() {}); }),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none))),
+        if (_controller.text.trim().length >= 2 && matches.isEmpty)
+          Padding(padding: const EdgeInsets.only(top: 10), child: Text(
+            _loadingNames ? 'Loading worldwide airport directory…' : 'No airport found. Try an ICAO code or English airport/city name.',
+            style: const TextStyle(color: Colors.white70, fontSize: 11))),
+        for (final item in matches) ...[
+          const Divider(color: Colors.white12, height: 14),
+          Row(children: [
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(item.key, style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+              Text(item.value, style: const TextStyle(color: Colors.white70, fontSize: 10))])),
+            IconButton(tooltip: 'Weather', onPressed: () => _openWeather(item.key), icon: const Icon(Icons.cloud, color: cyan)),
+            IconButton(tooltip: 'NOTAM', onPressed: () => _openNotam(item.key), icon: const Icon(Icons.campaign, color: gold)),
+          ]),
+        ],
+        const SizedBox(height: 5),
+        const Text('Tap the cloud for METAR/TAF/SIGMET or the NOTAM icon for notices. Use Reference to search uploaded documents.',
+          style: TextStyle(color: Colors.white54, fontSize: 10)),
+      ]),
+    );
+  }
+}
+
 class HomePage extends StatelessWidget {
   final void Function(String) go;
   const HomePage({super.key, required this.go});
@@ -82,7 +224,8 @@ class HomePage extends StatelessWidget {
         SizedBox(height: 6), Text('Your daily aviation briefing', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
         Text('Weather • NOTAM • Documents • Updates', style: TextStyle(color: Colors.white70, fontSize: 12)),
       ])),
-    const SizedBox(height: 14), const SearchField(hint: 'Search Airport, ICAO, NOTAM or FIR...'),
+    const SizedBox(height: 14), const IranUtcClock(),
+    const SizedBox(height: 14), const HomeAirportSearch(),
     const SizedBox(height: 18), const Heading('INFORMATION SERVICES'),
     GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2,
       crossAxisSpacing: 12, mainAxisSpacing: 12, childAspectRatio: 1.35,
@@ -191,19 +334,22 @@ const Map<String, String> airportNames = {
 };
  
 class WeatherPage extends StatefulWidget {
-  const WeatherPage({super.key});
+  final String initialIcao;
+  const WeatherPage({super.key, this.initialIcao = 'OIII'});
   @override
   State<WeatherPage> createState() => _WeatherPageState();
 }
 
 class _WeatherPageState extends State<WeatherPage> {
-  static const feedUrl = 'https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json';  final _icaoController = TextEditingController(text: 'OIII');  Map<String, dynamic> _feed = {};  bool _loading = false;  String _kind = 'METAR';
+  static const feedUrl = 'https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json';
+  late final TextEditingController _icaoController;  Map<String, dynamic> _feed = {};  bool _loading = false;  String _kind = 'METAR';
   String? _error;
   Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
+    _icaoController = TextEditingController(text: widget.initialIcao);
     _loadFeed();
     _refreshTimer = Timer.periodic(const Duration(minutes: 10), (_) => _loadFeed());
   }
@@ -367,18 +513,22 @@ class _WeatherPageState extends State<WeatherPage> {
 }
 
 class NotamPage extends StatefulWidget {
-  const NotamPage({super.key});
+  final String initialIcao;
+  const NotamPage({super.key, this.initialIcao = 'OIII'});
   @override
   State<NotamPage> createState() => _NotamPageState();
 }
 
 class _NotamPageState extends State<NotamPage> {
-  final _locationController = TextEditingController(text: 'OIII');
+  late final TextEditingController _locationController;
   bool _loading = false;
   String? _error;
   List<Map<String, dynamic>> _notams = [];
   int? _total;
   String? _searchedLocation;
+
+  @override
+  void initState() { super.initState(); _locationController = TextEditingController(text: widget.initialIcao); }
 
   @override
   void dispose() { _locationController.dispose(); super.dispose(); }
