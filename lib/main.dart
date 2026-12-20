@@ -95,7 +95,7 @@ class HomePage extends StatelessWidget {
       ]),
     const SizedBox(height: 18), const Heading('LATEST UPDATES'),
     const Info(title: 'Welcome to PILOT & ATC', body: 'Daily aviation information will be published here.', icon: Icons.notifications_active_outlined),
-    const SizedBox(height: 6), const Text('Live data connections will be enabled after source validation.', style: TextStyle(color: Colors.white54, fontSize: 11)),
+    const SizedBox(height: 6), const Text('Live METAR • TAF • SIGMET weather feed • refreshes about every 10 minutes', style: TextStyle(color: Colors.white54, fontSize: 11)),
   ]);
 }
 
