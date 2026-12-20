@@ -37,6 +37,12 @@ jobs:
       - name: Build Web
         run: flutter build web --release --base-href "/PILOT_ATC_APK_WEB_1.0.1/"
 
+      - name: Include administrator portal
+        run: |
+          mkdir -p build/web/admin
+          cp admin/index.html build/web/admin/index.html
+          cp admin/index.html build/web/admin/404.html
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
