@@ -276,7 +276,7 @@ class MorePage extends StatelessWidget {
 }
 
 class Page extends StatelessWidget {
-  final String title; final List<Widget> child;
+  final String title; final List child;
   const Page({super.key, required this.title, required this.child});
   @override
   Widget build(BuildContext context) => Scaffold(
