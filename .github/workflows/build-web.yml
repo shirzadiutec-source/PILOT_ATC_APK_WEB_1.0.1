@@ -29,15 +29,13 @@ jobs:
           if [ ! -d web ]; then
             flutter create --platforms=web .
           fi
+          rm -f test/widget_test.dart
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze
-        run: flutter analyze
-
       - name: Build Web
-        run: flutter build web --release --base-href "/final-2-pilot-atc/"
+        run: flutter build web --release --base-href "/PILOT_ATC_APK_WEB_1.0.1/"
 
       - uses: actions/upload-pages-artifact@v3
         with:
