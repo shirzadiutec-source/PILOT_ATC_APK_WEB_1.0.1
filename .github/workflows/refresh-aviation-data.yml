@@ -1,6 +1,9 @@
 name: Refresh live aviation data
 
 on:
+  push:
+    paths:
+      - '.github/scripts/refresh_aviation_data.py'
   workflow_dispatch:
   schedule:
     - cron: "*/10 * * * *"
