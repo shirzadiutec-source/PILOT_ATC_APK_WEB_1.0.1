@@ -1,4 +1,5 @@
 
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -111,15 +112,18 @@ class _WeatherPageState extends State<WeatherPage> {
   bool _loading = false;
   String _kind = 'METAR';
   String? _error;
+  Timer? _refreshTimer;
 
   @override
   void initState() {
     super.initState();
     _loadFeed();
+    _refreshTimer = Timer.periodic(const Duration(minutes: 10), (_) => _loadFeed());
   }
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _icaoController.dispose();
     super.dispose();
   }
@@ -147,11 +151,18 @@ class _WeatherPageState extends State<WeatherPage> {
     if (_kind == 'SIGMET') {
       final items = _feed['sigmet'];
       if (items is List) {
-        final matching = items.where((item) {
-          final s = item.toString().toUpperCase();
-          return s.contains(icao) || icao.isEmpty;
-        }).map((e) => e.toString()).toList();
-        return matching.isEmpty ? 'No current SIGMET bulletin found for $icao.' : matching.join('\n\n');
+        const firByAirport = {
+          'OIIE':'OIIX','OIII':'OIIX','OIMM':'OIIX','OISS':'OIIX','OIFM':'OIIX',
+          'OITT':'OIIX','OIKB':'OIIX','OIAW':'OIIX','OIBK':'OIIX','OIZH':'OIIX',
+          'OIBB':'OIIX','OIKK':'OIIX','OIGG':'OIIX','OINZ':'OIIX','OITY':'OIIX',
+          'OMDB':'OMAE','OMAA':'OMAE','OTHH':'OTDF','OKBK':'OKAC','LTFM':'LTBB',
+          'ORBI':'ORBB','OEJN':'OEJD','OOMS':'OOMM','OPIS':'OPLR','UBBB':'UBBA',
+          'EGLL':'EGTT','LFPG':'LFFF','EDDF':'EDGG','KJFK':'KZNY','KLAX':'KZLA','RJTT':'RJJJ'
+        };
+        final fir = firByAirport[icao] ?? icao;
+        final matching = items.where((item) => item.toString().toUpperCase().contains(fir))
+            .map((e) => e.toString()).toList();
+        return matching.isEmpty ? 'No current SIGMET bulletin found for FIR $fir.' : matching.join('\n\n');
       }
       return 'No SIGMET data in the current feed.';
     }
@@ -216,7 +227,7 @@ class _WeatherPageState extends State<WeatherPage> {
         Expanded(child: Text('Source: Aviation Weather Center (NOAA)', style: const TextStyle(color: cyan, fontSize: 11))),
         IconButton(onPressed: _loading ? null : _loadFeed, icon: const Icon(Icons.refresh, color: gold)),
       ]),
-      Text('Last feed update: $updated UTC', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+      Text('Last feed update: $updated UTC • auto refresh 10 min', style: const TextStyle(color: Colors.white54, fontSize: 11)),
       if (_loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
       if (_error != null) Info(title: 'Connection error', body: _error!, icon: Icons.cloud_off),
       if (!_loading && _error == null && raw.trim().isEmpty)
