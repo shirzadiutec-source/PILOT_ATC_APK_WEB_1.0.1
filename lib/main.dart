@@ -163,26 +163,26 @@ class _WeatherPageState extends State<WeatherPage> {
 
   String _decodeMetar(String raw) {
     final parts = <String>[];
-    final wind = RegExp(r'\\b(\\d{3}|VRB)(\\d{2,3})(?:G(\\d{2,3}))?KT\\b').firstMatch(raw);
+    final wind = RegExp(r'\b(\\d{3}|VRB)(\\d{2,3})(?:G(\\d{2,3}))?KT\\b').firstMatch(raw);
     if (wind != null) {
       final dir = wind.group(1) == 'VRB' ? 'متغیر' : 'از سمت ${wind.group(1)} درجه';
       parts.add('باد: $dir با سرعت ${wind.group(2)} گره' +
           (wind.group(3) == null ? '' : '، تندباد تا ${wind.group(3)} گره'));
     }
-    final vis = RegExp(r'\\b(9999|[0-9]{4})\\b').firstMatch(raw);
+    final vis = RegExp(r'\b(9999|[0-9]{4})\\b').firstMatch(raw);
     if (vis != null) parts.add(vis.group(1) == '9999'
         ? 'دید افقی: ۱۰ کیلومتر یا بیشتر'
         : 'دید افقی گزارش‌شده: ${vis.group(1)} متر');
-    final temp = RegExp(r'\\b(M?\\d{2})/(M?\\d{2})\\b').firstMatch(raw);
+    final temp = RegExp(r'\b(M?\\d{2})/(M?\\d{2})\\b').firstMatch(raw);
     if (temp != null) {
       String c(String v) => v.startsWith('M') ? '-${v.substring(1)}' : v;
       parts.add('دما: ${c(temp.group(1)!)}°C، نقطه شبنم: ${c(temp.group(2)!)}°C');
     }
-    final qnh = RegExp(r'\\bQ(\\d{4})\\b').firstMatch(raw);
-    final alt = RegExp(r'\\bA(\\d{4})\\b').firstMatch(raw);
+    final qnh = RegExp(r'\bQ(\\d{4})\\b').firstMatch(raw);
+    final alt = RegExp(r'\bA(\\d{4})\\b').firstMatch(raw);
     if (qnh != null) parts.add('QNH: ${qnh.group(1)} هکتوپاسکال');
     if (alt != null) parts.add('Altimeter: ${alt.group(1)} اینچ جیوه');
-    final clouds = RegExp(r'\\b(FEW|SCT|BKN|OVC)(\\d{3})(CB|TCU)?\\b').allMatches(raw);
+    final clouds = RegExp(r'\b(FEW|SCT|BKN|OVC)(\\d{3})(CB|TCU)?\\b').allMatches(raw);
     for (final m in clouds) {
       const labels = {'FEW':'کم', 'SCT':'پراکنده', 'BKN':'نیمه‌ابری تا ابری', 'OVC':'تمام‌ابری'};
       parts.add('ابر: ${labels[m.group(1)]} در ${int.parse(m.group(2)!) * 100} پا' +
