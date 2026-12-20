@@ -216,15 +216,7 @@ class HomePage extends StatelessWidget {
       IconButton(onPressed: () => go('Settings'), icon: const Icon(Icons.settings_outlined)),
     ]),
     const SizedBox(height: 16),
-    Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(
-      gradient: const LinearGradient(colors: [navy2, Color(0xFF17466D)]),
-      borderRadius: BorderRadius.circular(18), border: Border.all(color: cyan.withOpacity(.3))),
-      child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text('AVIATION INFORMATION CENTER', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 11)),
-        SizedBox(height: 6), Text('Your daily aviation briefing', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
-        Text('Weather • NOTAM • Documents • Updates', style: TextStyle(color: Colors.white70, fontSize: 12)),
-      ])),
-    const SizedBox(height: 14), const IranUtcClock(),
+ const IranUtcClock(),
     const SizedBox(height: 14), const HomeAirportSearch(),
     const SizedBox(height: 18), const Heading('INFORMATION SERVICES'),
     GridView.count(shrinkWrap: true, physics: const NeverScrollableScrollPhysics(), crossAxisCount: 2,
@@ -240,6 +232,16 @@ class HomePage extends StatelessWidget {
     const SizedBox(height: 18), const Heading('LATEST UPDATES'),
     const Info(title: 'Welcome to PILOT & ATC', body: 'Daily aviation information will be published here.', icon: Icons.notifications_active_outlined),
     const SizedBox(height: 6), const Text('Live METAR • TAF • SIGMET weather feed • refreshes about every 10 minutes', style: TextStyle(color: Colors.white54, fontSize: 11)),
+    const SizedBox(height: 18),
+        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(
+          gradient: const LinearGradient(colors: [navy2, Color(0xFF17466D)]),
+          borderRadius: BorderRadius.circular(18), border: Border.all(color: cyan.withOpacity(.3))),
+          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('AVIATION INFORMATION CENTER', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 11)),
+            SizedBox(height: 6), Text('Your daily aviation briefing', style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold)),
+            Text('Weather • NOTAM • Documents • Updates', style: TextStyle(color: Colors.white70, fontSize: 12)),
+          ])),
+        const SizedBox(height: 14),
   ]);
 }
 
