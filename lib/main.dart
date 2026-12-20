@@ -276,7 +276,7 @@ class MorePage extends StatelessWidget {
 }
 
 class Page extends StatelessWidget {
-  final String title; final List child;
+  final String title; final List<Widget> child;
   const Page({super.key, required this.title, required this.child});
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -327,10 +327,35 @@ class Info extends StatelessWidget {
       trailing: const Icon(Icons.chevron_right, color: Colors.white54)));
 }
 class Tabs extends StatelessWidget {
-  final List<String> labels; const Tabs({super.key, required this.labels});
+  final List<String> labels;
+  const Tabs({super.key, required this.labels});
+
   @override
-  Widget build(BuildContext context) => Container(padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(color: navy2, borderRadius: BorderRadius.circular(12)),
-    child: Row(children: labels.map((x) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(vertical: 10),
-      child: Text(x, textAlign: TextAlign.center, style: TextStyle(color: x == labels.first ? gold : Colors.white70, fontSize: 10, fontWeight: FontWeight.bold))))).toList());
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: navy2,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: labels.map((label) {
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: label == labels.first ? gold : Colors.white70,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
 }
