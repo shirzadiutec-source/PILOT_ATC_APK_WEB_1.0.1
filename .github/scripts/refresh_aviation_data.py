@@ -10,7 +10,7 @@ ICAOS = [
     "OPIS", "UBBB", "EGLL", "LFPG", "EDDF", "KJFK", "KLAX", "RJTT"
 ]
 BASE = "https://aviationweather.gov/api/data/"
-HEADERS = {"User-Agent": "PILOT-ATC-Information-Center/1.0 (aviation weather display)"}
+HEADERS = {"User-Agent": "PILOT-ATC-Information-Center/1.0.1 (aviation weather display)"}
 
 def fetch(endpoint, params):
     url = BASE + endpoint + "?" + urllib.parse.urlencode(params)
