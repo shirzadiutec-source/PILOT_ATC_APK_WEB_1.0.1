@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:url_launcher/url_launcher.dart';
 
 void main() => runApp(const PilotAtcApp());
 
@@ -282,26 +283,201 @@ class LanguageChoiceCard extends StatelessWidget {
   );
 }
 
-class ReferencePage extends StatelessWidget {
+const supabaseUrl = 'https://tiysmlillifpxjrmcctg.supabase.co';
+const supabasePublicKey = 'sb_publishable_h7BordvyCUFDO_sMJnbfjw_G3W7efxg';
+const referenceCategories = ['ICAO Annexes', 'ICAO Documents', 'ICAO Manuals',
+  'AIP Documents', 'Aviation Regulations', 'Training Materials', 'Other Documents'];
+
+Map<String, String> _supabaseHeaders() => {
+  'apikey': supabasePublicKey,
+  'Authorization': 'Bearer $supabasePublicKey',
+};
+
+class ReferencePage extends StatefulWidget {
   const ReferencePage({super.key});
   @override
-  Widget build(BuildContext context) => Page(title: 'Reference Center', child: [
-    const SearchField(hint: 'Search documents and titles...'),
-    const SizedBox(height: 12),
-    for (final item in ['ICAO Annexes  •  Annex 1–19','ICAO Documents','ICAO Manuals',
-      'AIP Documents','Aviation Regulations','Training Materials','Other Documents'])
-      Info(title: item, body: 'Browse documents and publications', icon: Icons.folder_outlined),
-    const Text('PDF upload, download and full-text search will be managed through the administrator panel.',
-      style: TextStyle(color: Colors.white54, fontSize: 11)),
-  ]);
+  State<ReferencePage> createState() => _ReferencePageState();
 }
-class DailyPage extends StatelessWidget {
+class _ReferencePageState extends State<ReferencePage> {
+  List<Map<String, dynamic>> documents = [];
+  bool loading = true;
+  String? error;
+  String search = '';
+
+  @override
+  void initState() { super.initState(); loadDocuments(); }
+
+  Future<void> loadDocuments() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final uri = Uri.parse('$supabaseUrl/rest/v1/reference_documents')
+          .replace(queryParameters: {'select': '*', 'order': 'created_at.desc'});
+      final response = await http.get(uri, headers: _supabaseHeaders())
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) {
+        throw Exception('HTTP ${response.statusCode}: ${response.body}');
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! List) throw Exception('Invalid reference list response');
+      if (!mounted) return;
+      setState(() { documents = decoded.cast<Map<String, dynamic>>(); loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { loading = false; error = 'دریافت منابع ناموفق بود: $e'; });
+    }
+  }
+
+  String _fileUrl(String path) {
+    final encoded = path.split('/').map(Uri.encodeComponent).join('/');
+    return '$supabaseUrl/storage/v1/object/public/reference-files/$encoded';
+  }
+
+  Future<void> _openDocument(Map<String, dynamic> doc) async {
+    final path = (doc['file_path'] ?? '').toString();
+    if (path.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('برای این منبع هنوز فایل PDF ثبت نشده است.')));
+      return;
+    }
+    final uri = Uri.parse(_fileUrl(path));
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('باز کردن فایل ممکن نشد. دوباره تلاش کنید.')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = search.trim().toLowerCase();
+    final filtered = documents.where((d) {
+      final text = ['title','category','language','edition','description']
+          .map((k) => (d[k] ?? '').toString().toLowerCase()).join(' ');
+      return q.isEmpty || text.contains(q);
+    }).toList();
+    final categories = q.isEmpty ? referenceCategories.toList()
+        : filtered.map((d) => (d['category'] ?? 'Other Documents').toString()).toSet().toList()..sort();
+    return Page(title: 'Reference Center', child: [
+      TextField(
+        onChanged: (v) => setState(() => search = v),
+        decoration: InputDecoration(
+          filled: true, fillColor: navy2, prefixIcon: const Icon(Icons.search, color: gold),
+          hintText: 'Search documents and titles...',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+      ),
+      const SizedBox(height: 8),
+      Row(children: [
+        Expanded(child: Text('${documents.length} resources available',
+          style: const TextStyle(color: cyan, fontSize: 12))),
+        IconButton(onPressed: loading ? null : loadDocuments,
+          icon: const Icon(Icons.refresh, color: gold), tooltip: 'Refresh'),
+      ]),
+      if (loading) const Center(child: Padding(
+        padding: EdgeInsets.all(28), child: CircularProgressIndicator())),
+      if (error != null) Info(title: 'Connection error', body: error!, icon: Icons.cloud_off),
+      if (!loading && error == null && filtered.isEmpty)
+        Info(title: 'No documents found',
+          body: q.isEmpty ? 'هنوز فایلی در پنل مدیریت منتشر نشده است.' : 'موردی با این عبارت پیدا نشد.',
+          icon: Icons.folder_open),
+      if (!loading && error == null)
+        for (final category in categories) ...[
+          const SizedBox(height: 8),
+          ExpansionTile(
+            initiallyExpanded: q.isNotEmpty,
+            collapsedBackgroundColor: navy2, backgroundColor: navy2,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            leading: const Icon(Icons.folder_outlined, color: gold),
+            title: Text(category, style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text('${filtered.where((d) => (d['category'] ?? 'Other Documents') == category).length} documents',
+              style: const TextStyle(color: Colors.white60, fontSize: 11)),
+            children: [
+              for (final doc in filtered.where((d) =>
+                (d['category'] ?? 'Other Documents').toString() == category))
+                ListTile(
+                  leading: const Icon(Icons.picture_as_pdf, color: cyan),
+                  title: Text((doc['title'] ?? 'Untitled').toString()),
+                  subtitle: Text([
+                    if ((doc['edition'] ?? '').toString().isNotEmpty) doc['edition'].toString(),
+                    if ((doc['language'] ?? '').toString().isNotEmpty) doc['language'].toString(),
+                    if ((doc['description'] ?? '').toString().isNotEmpty) doc['description'].toString(),
+                  ].join(' • '), style: const TextStyle(color: Colors.white60, fontSize: 11)),
+                  trailing: const Icon(Icons.open_in_new, color: gold, size: 18),
+                  onTap: () => _openDocument(doc),
+                ),
+            ],
+          ),
+        ],
+      const Padding(padding: EdgeInsets.only(top: 14),
+        child: Text('منابع این بخش از کتابخانه آنلاین دریافت می‌شوند و با انتشار فایل جدید، بدون به‌روزرسانی APK قابل مشاهده‌اند.',
+          style: TextStyle(color: Colors.white54, fontSize: 11))),
+    ]);
+  }
+}
+
+class DailyPage extends StatefulWidget {
   const DailyPage({super.key});
   @override
-  Widget build(BuildContext context) => const Page(title: 'Daily Updates', child: [
-    SearchField(hint: 'Search news and notices...'),
-    Info(title: 'No updates published yet', body: 'New aviation notices and daily information will appear here.', icon: Icons.newspaper),
-  ]);
+  State<DailyPage> createState() => _DailyPageState();
+}
+class _DailyPageState extends State<DailyPage> {
+  List<Map<String, dynamic>> updates = [];
+  bool loading = true;
+  String? error;
+  String search = '';
+
+  @override
+  void initState() { super.initState(); loadUpdates(); }
+
+  Future<void> loadUpdates() async {
+    setState(() { loading = true; error = null; });
+    try {
+      final uri = Uri.parse('$supabaseUrl/rest/v1/daily_updates')
+          .replace(queryParameters: {'select': '*', 'is_published': 'eq.true', 'order': 'created_at.desc'});
+      final response = await http.get(uri, headers: _supabaseHeaders())
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) throw Exception('HTTP ${response.statusCode}');
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! List) throw Exception('Invalid updates response');
+      if (!mounted) return;
+      setState(() { updates = decoded.cast<Map<String, dynamic>>(); loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { loading = false; error = 'دریافت اطلاعیه‌ها ناموفق بود: $e'; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final q = search.trim().toLowerCase();
+    final visible = updates.where((d) =>
+      ('${d['title'] ?? ''} ${d['body'] ?? ''} ${d['kind'] ?? ''}').toLowerCase().contains(q)).toList();
+    return Page(title: 'Daily Updates', child: [
+      TextField(
+        onChanged: (v) => setState(() => search = v),
+        decoration: InputDecoration(filled: true, fillColor: navy2,
+          prefixIcon: const Icon(Icons.search, color: gold),
+          hintText: 'Search news and notices...',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+      ),
+      Row(children: [
+        const Expanded(child: Text('Published aviation notices',
+          style: TextStyle(color: cyan, fontSize: 12))),
+        IconButton(onPressed: loading ? null : loadUpdates,
+          icon: const Icon(Icons.refresh, color: gold)),
+      ]),
+      if (loading) const Center(child: Padding(
+        padding: EdgeInsets.all(24), child: CircularProgressIndicator())),
+      if (error != null) Info(title: 'Connection error', body: error!, icon: Icons.cloud_off),
+      if (!loading && error == null && visible.isEmpty)
+        const Info(title: 'No updates published yet',
+          body: 'New aviation notices and daily information will appear here.', icon: Icons.newspaper),
+      for (final item in visible)
+        Info(title: (item['title'] ?? '').toString(),
+          body: '${item['body'] ?? ''}\n${item['created_at'] ?? ''}',
+          icon: item['kind'] == 'safety' ? Icons.warning_amber : Icons.newspaper),
+    ]);
+  }
 }
 class StorePage extends StatelessWidget {
   const StorePage({super.key});
