@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مدیریت PILOT & ATC</title>
+<style>
+:root{--navy:#071b36;--panel:#0d2b50;--panel2:#12385f;--gold:#ffc629;--cyan:#59c7d9;--text:#f4f7fb;--muted:#a9bacd;--line:#244766;--red:#ff7777}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(135deg,#06152b,#0b2747);color:var(--text);font-family:Tahoma,Arial,sans-serif;min-height:100vh}
+header{padding:18px 24px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;background:#06152be8;position:sticky;top:0;z-index:2}
+.brand{font-weight:900;letter-spacing:.5px}.brand span{color:var(--gold)}.sub{font-size:11px;color:var(--cyan);margin-top:5px}
+button,.btn{border:0;border-radius:10px;padding:11px 16px;background:var(--gold);color:#15263a;font-weight:800;cursor:pointer}button.secondary{background:#244766;color:white}button.danger{background:#7d3038;color:white}button:disabled{opacity:.55;cursor:wait}
+main{max-width:1120px;margin:26px auto;padding:0 16px}.card{background:linear-gradient(145deg,var(--panel),#0a2340);border:1px solid var(--line);border-radius:18px;padding:22px;box-shadow:0 14px 40px #0003}
+#login{max-width:440px;margin:8vh auto}.hidden{display:none!important}h1{font-size:23px;margin:0 0 8px}h2{font-size:18px;margin:0 0 16px}.muted{color:var(--muted);font-size:13px;line-height:1.8}
+label{display:block;font-size:13px;color:#d9e5f1;margin:13px 0 7px}input,select,textarea{width:100%;border:1px solid #315779;background:#061a31;color:white;border-radius:10px;padding:12px;font:inherit;outline:none}textarea{min-height:95px;resize:vertical}.row{display:flex;gap:12px;flex-wrap:wrap}.row>*{flex:1;min-width:190px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0}nav button{background:#173c60;color:#dce9f5}nav button.active{background:var(--gold);color:#13253b}
+.toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:12px 0 18px;flex-wrap:wrap}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:right;padding:12px 9px;border-bottom:1px solid var(--line);vertical-align:middle}th{color:var(--cyan);font-weight:700}td small{color:var(--muted)}.tablewrap{overflow:auto}
+.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.formgrid .full{grid-column:1/-1}
+.status{padding:10px 12px;border-radius:10px;background:#153b5c;color:var(--cyan);font-size:13px;margin:12px 0}.status.error{background:#512d37;color:#ffd2d2}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.actions button{padding:8px 11px;font-size:12px}
+footer{text-align:center;color:#7892ab;font-size:11px;padding:30px}
+@media(max-width:650px){header{padding:14px}.formgrid{grid-template-columns:1fr}.formgrid .full{grid-column:auto}main{margin:16px auto}.card{padding:16px}th,td{padding:9px 7px}}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<header><div><div class="brand">PILOT <span>&</span> ATC <span> | </span> ADMIN</div><div class="sub">پنل مدیریت محتوای اپلیکیشن</div></div><button id="logout" class="secondary hidden">خروج</button></header>
+<main>
+<section id="login" class="card">
+<h1>ورود مدیر</h1><p class="muted">برای دسترسی به مدیریت منابع و اطلاعیه‌ها، با حساب مدیر وارد شوید.</p>
+<div id="loginMsg" class="status hidden"></div>
+<label for="email">ایمیل حساب مدیر</label><input id="email" type="email" autocomplete="username" placeholder="admin@example.com">
+<label for="password">رمز عبور</label><input id="password" type="password" autocomplete="current-password" placeholder="رمز عبور Supabase">
+<button id="loginBtn" style="width:100%;margin-top:18px">ورود به پنل</button>
+<p class="muted">حساب مدیر باید ابتدا در Supabase Auth ساخته و دسترسی مدیر آن در جدول admin_users ثبت شده باشد.</p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="card">
+<h1>مرکز مدیریت محتوا</h1><p class="muted">مدیریت منابع مرجع، فایل‌های PDF و اطلاعیه‌های روزانه. تغییرات پس از ذخیره در پایگاه داده آنلاین ثبت می‌شوند.</p>
+<div id="appMsg" class="status hidden"></div>
+<nav><button class="active" data-tab="references">منابع و فایل‌ها</button><button data-tab="updates">اطلاعیه‌های روزانه</button></nav>
+<section id="referencesTab">
+<div class="toolbar"><div><h2>کتابخانه منابع</h2><div class="muted">فایل‌های مرجع قابل نمایش در اپلیکیشن</div></div><button id="newDoc">افزودن منبع جدید +</button></div>
+<div class="card hidden" id="docForm" style="margin-bottom:18px">
+<h2 id="docFormTitle">افزودن منبع</h2><form id="docFormEl">
+<div class="formgrid">
+<div><label>عنوان منبع</label><input name="title" required maxlength="180"></div>
+<div><label>دسته‌بندی</label><select name="category"><option>ICAO Annexes</option><option>ICAO Documents</option><option>ICAO Manuals</option><option>AIP Documents</option><option>Aviation Regulations</option><option>Training Materials</option><option>Other Documents</option></select></div>
+<div><label>زبان</label><select name="language"><option value="English">English</option><option value="Persian">فارسی</option><option value="Bilingual">دو زبانه</option></select></div>
+<div><label>شماره نسخه / سال (اختیاری)</label><input name="edition" maxlength="80"></div>
+<div class="full"><label>توضیحات</label><textarea name="description"></textarea></div>
+<div class="full"><label>فایل PDF (برای ویرایش، در صورت عدم انتخاب فایل قبلی حفظ می‌شود)</label><input name="file" type="file" accept="application/pdf,.pdf"></div>
+</div><div class="actions" style="margin-top:16px"><button type="submit">ذخیره منبع</button><button type="button" class="secondary" id="cancelDoc">انصراف</button></div>
+</form></div>
+<div class="tablewrap"><table><thead><tr><th>عنوان</th><th>دسته</th><th>زبان</th><th>فایل</th><th>عملیات</th></tr></thead><tbody id="docsBody"><tr><td colspan="5">در حال بارگذاری...</td></tr></tbody></table></div>
+</section>
+<section id="updatesTab" class="hidden">
+<div class="toolbar"><div><h2>اطلاعیه‌های روزانه</h2><div class="muted">اخبار، اعلان‌ها و پیام‌های قابل انتشار در اپ</div></div><button id="newUpdate">افزودن اطلاعیه +</button></div>
+<div class="card hidden" id="updateForm" style="margin-bottom:18px">
+<h2 id="updateFormTitle">افزودن اطلاعیه</h2><form id="updateFormEl">
+<div class="formgrid"><div><label>عنوان</label><input name="title" required maxlength="180"></div><div><label>نوع</label><select name="kind"><option value="notice">اطلاعیه</option><option value="news">خبر</option><option value="safety">ایمنی</option></select></div><div class="full"><label>متن</label><textarea name="body" required></textarea></div></div>
+<div class="actions" style="margin-top:16px"><button type="submit">ذخیره و انتشار</button><button type="button" class="secondary" id="cancelUpdate">انصراف</button></div>
+</form></div>
+<div class="tablewrap"><table><thead><tr><th>عنوان</th><th>نوع</th><th>تاریخ</th><th>وضعیت</th><th>عملیات</th></tr></thead><tbody id="updatesBody"><tr><td colspan="5">در حال بارگذاری...</td></tr></tbody></table></div>
+</section>
+</div>
+</section>
+</main><footer>PILOT & ATC · Information Center · Admin Portal</footer>
+<script>
+const SUPABASE_URL = 'https://tiysmlillifpxjrmcctg.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_h7BordvyCUFDO_sMJnbfjw_G3W7efxg';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+let editingDoc=null, editingUpdate=null;
+const $=id=>document.getElementById(id);
+function message(id,text,error=false){const el=$(id);el.textContent=text;el.classList.remove('hidden','error');if(error)el.classList.add('error')}
+function clearMessage(id){$(id).classList.add('hidden')}
+function safe(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+async function isAdmin(){const {data,error}=await sb.from('admin_users').select('user_id').limit(1);if(error)throw error;if(!data?.length)throw new Error('این حساب دسترسی مدیر ندارد. شناسه کاربر باید در جدول admin_users ثبت شود.');}
+async function enter(){ $('login').classList.add('hidden');$('dashboard').classList.remove('hidden');$('logout').classList.remove('hidden');await loadDocs();await loadUpdates();}
+async function boot(){const {data:{session}}=await sb.auth.getSession();if(session){try{await isAdmin();await enter()}catch(e){message('loginMsg',e.message,true);await sb.auth.signOut()}}}
+$('loginBtn').onclick=async()=>{clearMessage('loginMsg');$('loginBtn').disabled=true;try{const {error}=await sb.auth.signInWithPassword({email:$('email').value.trim(),password:$('password').value});if(error)throw error;await isAdmin();await enter()}catch(e){message('loginMsg',e.message||'ورود ناموفق بود.',true);await sb.auth.signOut()}finally{$('loginBtn').disabled=false}};
+$('logout').onclick=async()=>{await sb.auth.signOut();location.reload()};
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x===b));$('referencesTab').classList.toggle('hidden',b.dataset.tab!=='references');$('updatesTab').classList.toggle('hidden',b.dataset.tab!=='updates')});
+async function loadDocs(){const body=$('docsBody');body.innerHTML='<tr><td colspan="5">در حال بارگذاری...</td></tr>';const {data,error}=await sb.from('reference_documents').select('*').order('created_at',{ascending:false});if(error){body.innerHTML='<tr><td colspan="5">'+safe(error.message)+'</td></tr>';return}body.innerHTML='';for(const d of data){const tr=document.createElement('tr');tr.innerHTML='<td>'+safe(d.title)+'<br><small>'+safe(d.edition||'')+'</small></td><td>'+safe(d.category)+'</td><td>'+safe(d.language)+'</td><td>'+(d.file_path?'<a target="_blank" rel="noopener" href="'+SUPABASE_URL+'/storage/v1/object/public/reference-files/'+encodeURIComponent(d.file_path).replace(/%2F/g,'/')+'">مشاهده PDF</a>':'—')+'</td><td><div class="actions"><button class="secondary edit">ویرایش</button><button class="danger del">حذف</button></div></td>';tr.querySelector('.edit').onclick=()=>showDocForm(d);tr.querySelector('.del').onclick=()=>deleteDoc(d);body.appendChild(tr)}if(!data.length)body.innerHTML='<tr><td colspan="5">هنوز منبعی ثبت نشده است.</td></tr>'}
+function showDocForm(d=null){editingDoc=d;$('docForm').classList.remove('hidden');$('docFormTitle').textContent=d?'ویرایش منبع':'افزودن منبع';const f=$('docFormEl');f.reset();if(d)for(const k of ['title','category','language','edition','description'])f.elements[k].value=d[k]??'';$('docForm').scrollIntoView({behavior:'smooth'})}
+$('newDoc').onclick=()=>showDocForm();$('cancelDoc').onclick=()=>$('docForm').classList.add('hidden');
+$('docFormEl').onsubmit=async e=>{e.preventDefault();const f=e.target,btn=f.querySelector('[type=submit]');btn.disabled=true;try{const v=Object.fromEntries(new FormData(f).entries());let filePath=editingDoc?.file_path||null;const file=f.elements.file.files[0];if(file){if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf'))throw new Error('فقط فایل PDF مجاز است.');const clean=file.name.replace(/[^\w.\-\u0600-\u06FF]/g,'_');filePath=Date.now()+'_'+clean;const {error}=await sb.storage.from('reference-files').upload(filePath,file,{contentType:'application/pdf',upsert:false});if(error)throw error}
+const row={title:v.title.trim(),category:v.category,language:v.language,edition:v.edition.trim()||null,description:v.description.trim()||null,file_path:filePath,updated_at:new Date().toISOString()};
+const result=editingDoc?await sb.from('reference_documents').update(row).eq('id',editingDoc.id):await sb.from('reference_documents').insert(row);if(result.error)throw result.error;$('docForm').classList.add('hidden');message('appMsg','منبع با موفقیت ذخیره شد.');await loadDocs()}catch(err){message('appMsg',err.message,true)}finally{btn.disabled=false}};
+async function deleteDoc(d){if(!confirm('این منبع حذف شود؟'))return;try{if(d.file_path){const {error}=await sb.storage.from('reference-files').remove([d.file_path]);if(error)throw error}const {error}=await sb.from('reference_documents').delete().eq('id',d.id);if(error)throw error;message('appMsg','منبع حذف شد.');await loadDocs()}catch(e){message('appMsg',e.message,true)}}
+async function loadUpdates(){const body=$('updatesBody');body.innerHTML='<tr><td colspan="5">در حال بارگذاری...</td></tr>';const {data,error}=await sb.from('daily_updates').select('*').order('created_at',{ascending:false});if(error){body.innerHTML='<tr><td colspan="5">'+safe(error.message)+'</td></tr>';return}body.innerHTML='';for(const d of data){const tr=document.createElement('tr');tr.innerHTML='<td>'+safe(d.title)+'</td><td>'+safe(d.kind)+'</td><td>'+new Date(d.created_at).toLocaleDateString('fa-IR')+'</td><td>'+(d.is_published?'منتشر شده':'پیش‌نویس')+'</td><td><div class="actions"><button class="secondary edit">ویرایش</button><button class="danger del">حذف</button></div></td>';tr.querySelector('.edit').onclick=()=>showUpdateForm(d);tr.querySelector('.del').onclick=()=>deleteUpdate(d);body.appendChild(tr)}if(!data.length)body.innerHTML='<tr><td colspan="5">هنوز اطلاعیه‌ای ثبت نشده است.</td></tr>'}
+function showUpdateForm(d=null){editingUpdate=d;$('updateForm').classList.remove('hidden');$('updateFormTitle').textContent=d?'ویرایش اطلاعیه':'افزودن اطلاعیه';const f=$('updateFormEl');f.reset();if(d)for(const k of ['title','kind','body'])f.elements[k].value=d[k]??'';$('updateForm').scrollIntoView({behavior:'smooth'})}
+$('newUpdate').onclick=()=>showUpdateForm();$('cancelUpdate').onclick=()=>$('updateForm').classList.add('hidden');
+$('updateFormEl').onsubmit=async e=>{e.preventDefault();const f=e.target,btn=f.querySelector('[type=submit]');btn.disabled=true;try{const v=Object.fromEntries(new FormData(f).entries());const row={title:v.title.trim(),kind:v.kind,body:v.body.trim(),is_published:true,updated_at:new Date().toISOString()};const r=editingUpdate?await sb.from('daily_updates').update(row).eq('id',editingUpdate.id):await sb.from('daily_updates').insert(row);if(r.error)throw r.error;$('updateForm').classList.add('hidden');message('appMsg','اطلاعیه منتشر شد.');await loadUpdates()}catch(err){message('appMsg',err.message,true)}finally{btn.disabled=false}};
+async function deleteUpdate(d){if(!confirm('این اطلاعیه حذف شود؟'))return;const {error}=await sb.from('daily_updates').delete().eq('id',d.id);if(error){message('appMsg',error.message,true);return}message('appMsg','اطلاعیه حذف شد.');await loadUpdates()}
+boot();
+</script>
+</body></html>
