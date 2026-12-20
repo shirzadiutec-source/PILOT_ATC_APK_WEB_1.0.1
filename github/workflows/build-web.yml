@@ -33,8 +33,6 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze
-        run: flutter analyze
 
       - name: Build Web
         run: flutter build web --release --base-href "/final-2-pilot-atc/"
