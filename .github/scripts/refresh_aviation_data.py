@@ -1,4 +1,6 @@
+import csv
 import gzip
+import io
 import json
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -43,6 +45,28 @@ def parse_global_cache(filename, record_tag, raw_fields):
         raise RuntimeError(f"No {record_tag} records parsed from {filename}")
     return indexed
 
+def fetch_airport_names():
+    # Open global airport directory; only four-letter ICAO identifiers are used.
+    url = "https://raw.githubusercontent.com/davidmegginson/ourairports-data/main/airports.csv"
+    try:
+        text = download(url, timeout=90).decode("utf-8-sig")
+        names = {}
+        for row in csv.DictReader(io.StringIO(text)):
+            icao = (row.get("ident") or "").strip().upper()
+            name = (row.get("name") or "").strip()
+            municipality = (row.get("municipality") or "").strip()
+            country = (row.get("iso_country") or "").strip()
+            if len(icao) == 4 and icao.isalpha() and name:
+                detail = " — ".join(part for part in (name, municipality, country) if part)
+                names[icao] = detail
+        if not names:
+            raise RuntimeError("Airport directory returned no ICAO records")
+        print(f"Airport directory ready: {len(names)} ICAO airports")
+        return names
+    except Exception as exc:
+        print(f"WARNING: airport directory download failed: {exc}")
+        return {}
+
 def fetch_sigmets():
     url = f"{BASE}/api/data/isigmet?format=json"
     try:
@@ -71,13 +95,15 @@ def main():
         "tafs.cache.xml.gz", "TAF", ("raw_text", "raw_taf", "raw")
     )
     sigmets = fetch_sigmets()
+    airport_names = fetch_airport_names()
     data = {
         "source": "AviationWeather.gov / NOAA-NWS",
         "coverage": "Worldwide current reports available in the official cache",
         "updatedAt": datetime.now(timezone.utc).isoformat(),
         "metar": metars,
         "taf": tafs,
-        "sigmet": sigmets
+        "sigmet": sigmets,
+        "airportNames": airport_names
     }
     with open("/tmp/aviation.json", "w", encoding="utf-8") as output:
         json.dump(data, output, ensure_ascii=False, separators=(",", ":"))
