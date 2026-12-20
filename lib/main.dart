@@ -197,8 +197,7 @@ class WeatherPage extends StatefulWidget {
 }
 
 class _WeatherPageState extends State<WeatherPage> {
-  static const feedUrl = 'https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json';  final _icaoController = TextEditingController(text: 'OIII');  Map<String, dynamic> _feed = {};  bool _loading = false;
-  String _kind = 'METAR';
+  static const feedUrl = 'https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json';  final _icaoController = TextEditingController(text: 'OIII');  Map<String, dynamic> _feed = {};  bool _loading = false;  String _kind = 'METAR';
   String? _error;
   Timer? _refreshTimer;
 
@@ -397,8 +396,7 @@ class _NotamPageState extends State<NotamPage> {
         'itemas': jsonEncode([location]), 'offset': '0', 'limit': '100',
         'startvalidity': '0', 'endvalidity': '${now + 30 * 24 * 60 * 60}',      });
       final response = await http.get(uri, headers: {'Accept': 'application/json'})          .timeout(const Duration(seconds: 25));
-      if (response.statusCode != 200) {
-        throw Exception('HTTP ${response.statusCode}. ممکن است API به مجوز دسترسی نیاز داشته باشد.');
+      if (response.statusCode != 200) {        throw Exception('HTTP ${response.statusCode}. ممکن است API به مجوز دسترسی نیاز داشته باشد.');
       }
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map) throw Exception('ساختار پاسخ NOTAM معتبر نیست.');
@@ -597,8 +595,7 @@ class _ReferencePageState extends State<ReferencePage> {
   }
   Future<void> _openDocument(Map<String, dynamic> doc) async {
     final path = (doc['file_path'] ?? '').toString();
-    if (path.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+    if (path.isEmpty) {      ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('برای این منبع هنوز فایل PDF ثبت نشده است.')));      return;
     }
     final uri = Uri.parse(_fileUrl(path));
@@ -795,3 +792,116 @@ class SettingsPage extends StatelessWidget {
     const Info(title: 'Time display', body: 'UTC & Local', icon: Icons.access_time),
     const Info(title: 'Units', body: 'Metric', icon: Icons.straighten),
     const Info(title: 'Data refresh', body: 'Automatic', icon: Icons.sync),
+    Info(title: 'About app', body: 'Creator and application information', icon: Icons.info_outline,
+      tap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutAppPage()))),
+  ]);
+}
+
+class AboutAppPage extends StatelessWidget {
+  const AboutAppPage({super.key});
+  @override
+  Widget build(BuildContext context) => const Page(title: 'About app', child: [
+    SizedBox(height: 10),
+    Center(child: Icon(Icons.flight, size: 54, color: gold)),
+    Center(child: Text('PILOT ATC', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 21))),
+    SizedBox(height: 20),
+    Info(title: 'سازنده', body: 'سعید شیرزادی، کنترلر رادار مرکز کنترل', icon: Icons.person_outline),
+    Info(title: 'Creator', body: 'saeed shirzadi', icon: Icons.person),
+    Info(title: 'Position', body: 'Radar controller', icon: Icons.radar),
+    Info(title: 'Email', body: 'Shirzadi.utec@gmail.com', icon: Icons.email_outlined),
+  ]);
+}
+class MorePage extends StatelessWidget {
+  final void Function(String) go;
+  const MorePage({super.key, required this.go});
+  @override
+  Widget build(BuildContext context) => Page(title: 'More', child: [
+    for (final p in ['Daily Updates','Store','Favorites','Settings'])
+      Info(title: p, body: 'Open $p', icon: Icons.chevron_right, tap: () => go(p)),
+  ]);
+}
+
+class Page extends StatelessWidget {
+  final String title; final List<Widget> child;
+  const Page({super.key, required this.title, required this.child});
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(leading: IconButton(onPressed: () => Navigator.maybePop(context), icon: const Icon(Icons.arrow_back)),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+      actions: const [Padding(padding: EdgeInsets.only(right: 14), child: Icon(Icons.flight, color: gold))]),
+    body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: child)),
+  );
+}
+class SearchField extends StatelessWidget {
+  final String hint; const SearchField({super.key, required this.hint});
+  @override
+  Widget build(BuildContext context) => TextField(decoration: InputDecoration(
+    filled: true, fillColor: navy2, prefixIcon: const Icon(Icons.search, color: gold),
+    hintText: hint, hintStyle: const TextStyle(color: Colors.white54, fontSize: 12),
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: cyan.withOpacity(.3))),
+    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: cyan.withOpacity(.3))),
+  ));
+}
+class Heading extends StatelessWidget {
+  final String text; const Heading(this.text, {super.key});
+  @override
+  Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(bottom: 10),
+    child: Text(text, style: const TextStyle(color: gold, fontWeight: FontWeight.bold, letterSpacing: 1)));
+}
+class Tile extends StatelessWidget {
+  final IconData icon; final String title, sub; final VoidCallback tap;
+  const Tile({super.key, required this.icon, required this.title, required this.sub, required this.tap});
+  @override
+  Widget build(BuildContext context) => InkWell(onTap: tap, borderRadius: BorderRadius.circular(16),
+    child: Container(padding: const EdgeInsets.all(13), decoration: BoxDecoration(
+      gradient: const LinearGradient(colors: [blue, navy2]), borderRadius: BorderRadius.circular(16),
+      border: Border.all(color: cyan.withOpacity(.4))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.center, children: [
+        Icon(icon, color: gold, size: 29), const SizedBox(height: 8),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14)),
+        Text(sub, style: const TextStyle(color: Colors.white70, fontSize: 10)),
+      ])));
+}
+class Info extends StatelessWidget {
+  final String title, body; final IconData icon; final VoidCallback? tap;
+  const Info({super.key, required this.title, required this.body, required this.icon, this.tap});
+  @override
+  Widget build(BuildContext context) => Card(color: navy2, margin: const EdgeInsets.only(bottom: 10),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: cyan.withOpacity(.2))),
+    child: ListTile(onTap: tap, leading: Icon(icon, color: gold), title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+      subtitle: Text(body, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+      trailing: const Icon(Icons.chevron_right, color: Colors.white54)));
+}
+class Tabs extends StatelessWidget {
+  final List<String> labels;
+  const Tabs({super.key, required this.labels});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: navy2,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: labels.map((label) {
+          return Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: label == labels.first ? gold : Colors.white70,
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+}
