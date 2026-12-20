@@ -197,8 +197,7 @@ class WeatherPage extends StatefulWidget {
 }
 
 class _WeatherPageState extends State<WeatherPage> {
-  static const feedUrl = 'https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json';  final _icaoController = TextEditingController(text: 'OIII');  Map<String, dynamic> _feed = {};
-  bool _loading = false;
+  static const feedUrl = 'https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json';  final _icaoController = TextEditingController(text: 'OIII');  Map<String, dynamic> _feed = {};  bool _loading = false;
   String _kind = 'METAR';
   String? _error;
   Timer? _refreshTimer;
@@ -278,42 +277,42 @@ class _WeatherPageState extends State<WeatherPage> {
     final en = <String>[];
     final wind = RegExp(r'\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b').firstMatch(raw);
     if (wind != null) {
-      final direction = wind.group(1) == 'VRB' ? 'متغیر' : 'از سمت \${wind.group(1)} درجه';
-      final directionEn = wind.group(1) == 'VRB' ? 'variable direction' : 'from \${wind.group(1)} degrees';
-      final gustFa = wind.group(3) == null ? '' : '، تندباد تا \${wind.group(3)} گره';
-      final gustEn = wind.group(3) == null ? '' : ', gusting to \${wind.group(3)} knots';
-      fa.add('باد: $direction با سرعت \${wind.group(2)} گره$gustFa');
-      en.add('Wind: $directionEn at \${wind.group(2)} knots$gustEn.');
+      final direction = wind.group(1) == 'VRB' ? 'متغیر' : 'از سمت ${wind.group(1)} درجه';
+      final directionEn = wind.group(1) == 'VRB' ? 'variable direction' : 'from ${wind.group(1)} degrees';
+      final gustFa = wind.group(3) == null ? '' : '، تندباد تا ${wind.group(3)} گره';
+      final gustEn = wind.group(3) == null ? '' : ', gusting to ${wind.group(3)} knots';
+      fa.add('باد: $direction با سرعت ${wind.group(2)} گره$gustFa');
+      en.add('Wind: $directionEn at ${wind.group(2)} knots$gustEn.');
     }
     final vis = RegExp(r'\b(9999|[0-9]{4})\b').firstMatch(raw);
     if (vis != null) {
-      fa.add(vis.group(1) == '9999' ? 'دید افقی: ۱۰ کیلومتر یا بیشتر' : 'دید افقی گزارش‌شده: \${vis.group(1)} متر');
-      en.add(vis.group(1) == '9999' ? 'Prevailing visibility: 10 km or more.' : 'Reported visibility: \${vis.group(1)} metres.');
+      fa.add(vis.group(1) == '9999' ? 'دید افقی: ۱۰ کیلومتر یا بیشتر' : 'دید افقی گزارش‌شده: ${vis.group(1)} متر');
+      en.add(vis.group(1) == '9999' ? 'Prevailing visibility: 10 km or more.' : 'Reported visibility: ${vis.group(1)} metres.');
     }
     final temp = RegExp(r'\b(M?\d{2})/(M?\d{2})\b').firstMatch(raw);
     if (temp != null) {
-      String c(String v) => v.startsWith('M') ? '-\${v.substring(1)}' : v;
-      fa.add('دما: \${c(temp.group(1)!)}°C، نقطه شبنم: \${c(temp.group(2)!)}°C');
-      en.add('Temperature: \${c(temp.group(1)!)}°C; dew point: \${c(temp.group(2)!)}°C.');
+      String c(String v) => v.startsWith('M') ? '-${v.substring(1)}' : v;
+      fa.add('دما: ${c(temp.group(1)!)}°C، نقطه شبنم: ${c(temp.group(2)!)}°C');
+      en.add('Temperature: ${c(temp.group(1)!)}°C; dew point: ${c(temp.group(2)!)}°C.');
     }
     final qnh = RegExp(r'\bQ(\d{4})\b').firstMatch(raw);
     final alt = RegExp(r'\bA(\d{4})\b').firstMatch(raw);
     if (qnh != null) {
-      fa.add('QNH: \${qnh.group(1)} هکتوپاسکال');
-      en.add('QNH: \${qnh.group(1)} hPa.');
+      fa.add('QNH: ${qnh.group(1)} هکتوپاسکال');
+      en.add('QNH: ${qnh.group(1)} hPa.');
     }
     if (alt != null) {
-      fa.add('تنظیم ارتفاع‌سنج: \${alt.group(1)} اینچ جیوه');
-      en.add('Altimeter setting: \${alt.group(1)} inches of mercury.');
+      fa.add('تنظیم ارتفاع‌سنج: ${alt.group(1)} اینچ جیوه');
+      en.add('Altimeter setting: ${alt.group(1)} inches of mercury.');
     }
     final clouds = RegExp(r'\b(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?\b').allMatches(raw);
     const labelsFa = {'FEW':'کم', 'SCT':'پراکنده', 'BKN':'نیمه‌ابری تا ابری', 'OVC':'تمام‌ابری'};
     const labelsEn = {'FEW':'few clouds', 'SCT':'scattered clouds', 'BKN':'broken cloud', 'OVC':'overcast'};
     for (final m in clouds) {
       final height = int.parse(m.group(2)!) * 100;
-      final extra = m.group(3) == null ? '' : ' \${m.group(3)}';
-      fa.add('ابر: \${labelsFa[m.group(1)]} در $height پا$extra');
-      en.add('Cloud: \${labelsEn[m.group(1)]} at $height ft$extra.');
+      final extra = m.group(3) == null ? '' : ' ${m.group(3)}';
+      fa.add('ابر: ${labelsFa[m.group(1)]} در $height پا$extra');
+      en.add('Cloud: ${labelsEn[m.group(1)]} at $height ft$extra.');
     }
     return {
       'fa': fa.isEmpty ? 'تفسیر خودکار در دسترس نیست؛ متن اصلی گزارش را ملاک قرار دهید.' : fa.join('\n'),
@@ -396,11 +395,10 @@ class _NotamPageState extends State<NotamPage> {
       final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
       final uri = Uri.https('api.autorouter.aero', '/v1.0/notam', {
         'itemas': jsonEncode([location]), 'offset': '0', 'limit': '100',
-        'startvalidity': '$now', 'endvalidity': '\${now + 30 * 24 * 60 * 60}',      });
-      final response = await http.get(uri, headers: {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 25));
+        'startvalidity': '0', 'endvalidity': '${now + 30 * 24 * 60 * 60}',      });
+      final response = await http.get(uri, headers: {'Accept': 'application/json'})          .timeout(const Duration(seconds: 25));
       if (response.statusCode != 200) {
-        throw Exception('HTTP \${response.statusCode}. ممکن است API به مجوز دسترسی نیاز داشته باشد.');
+        throw Exception('HTTP ${response.statusCode}. ممکن است API به مجوز دسترسی نیاز داشته باشد.');
       }
       final decoded = jsonDecode(utf8.decode(response.bodyBytes));
       if (decoded is! Map) throw Exception('ساختار پاسخ NOTAM معتبر نیست.');
@@ -417,7 +415,7 @@ class _NotamPageState extends State<NotamPage> {
       if (!mounted) return;
       setState(() {
         _notams = records;
-        _total = int.tryParse('\${decoded['total'] ?? records.length}');
+        _total = int.tryParse('${decoded['total'] ?? records.length}');
         _searchedLocation = location;
         _loading = false;
       });
@@ -490,8 +488,8 @@ class _NotamPageState extends State<NotamPage> {
       const Info(title: 'No records returned', body: 'No records were returned by this source. This does not prove that no NOTAM exists; verify with the responsible State AIS/official briefing service.', icon: Icons.warning_amber_outlined),
     for (final item in _notams) ...[
       Builder(builder: (context) {
-        final id = '\${item['series'] ?? ''}\${item['number'] ?? ''}/\${item['year'] ?? ''}';
-        final loc = item['itema'] is List ? (item['itema'] as List).join(', ') : '\${item['itema'] ?? _searchedLocation}';
+        final id = '${item['series'] ?? ''}${item['number'] ?? ''}/${item['year'] ?? ''}';
+        final loc = item['itema'] is List ? (item['itema'] as List).join(', ') : '${item['itema'] ?? _searchedLocation}';
         final raw = (item['iteme'] ?? 'No item E text returned.').toString();
         final translated = _interpret(item);
         return Card(
@@ -501,8 +499,8 @@ class _NotamPageState extends State<NotamPage> {
             crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(id.isEmpty ? 'NOTAM' : id, style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
               const SizedBox(height: 5),
-              Text('Location: $loc • FIR: \${item['fir'] ?? '—'}', style: const TextStyle(color: cyan, fontSize: 11)),
-              Text('Validity: \${_utc(item['startvalidity'])} — \${_utc(item['endvalidity'])}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
+              Text('Location: $loc • FIR: ${item['fir'] ?? '—'}', style: const TextStyle(color: cyan, fontSize: 11)),
+              Text('Validity: ${_utc(item['startvalidity'])} — ${_utc(item['endvalidity'])}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
               const Divider(color: Colors.white24),
               const Text('ORIGINAL NOTAM — ITEM E', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 11)),
               SelectableText(raw, style: const TextStyle(color: Colors.white, fontSize: 12)),
@@ -597,7 +595,6 @@ class _ReferencePageState extends State<ReferencePage> {
     final encoded = path.split('/').map(Uri.encodeComponent).join('/');
     return '$supabaseUrl/storage/v1/object/public/reference-files/$encoded';
   }
-
   Future<void> _openDocument(Map<String, dynamic> doc) async {
     final path = (doc['file_path'] ?? '').toString();
     if (path.isEmpty) {
@@ -798,7 +795,3 @@ class SettingsPage extends StatelessWidget {
     const Info(title: 'Time display', body: 'UTC & Local', icon: Icons.access_time),
     const Info(title: 'Units', body: 'Metric', icon: Icons.straighten),
     const Info(title: 'Data refresh', body: 'Automatic', icon: Icons.sync),
-    Info(title: 'About app', body: 'Creator and application information', icon: Icons.info_outline,
-      tap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AboutAppPage()))),
-  ]);
-}
