@@ -1,5 +1,7 @@
 
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 void main() => runApp(const PilotAtcApp());
 
@@ -101,44 +103,143 @@ class WeatherPage extends StatefulWidget {
   @override
   State<WeatherPage> createState() => _WeatherPageState();
 }
+
 class _WeatherPageState extends State<WeatherPage> {
-  String language = 'Spanish';
+  static const feedUrl = 'https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json';
+  final _icaoController = TextEditingController(text: 'OIII');
+  Map<String, dynamic> _feed = {};
+  bool _loading = false;
+  String _kind = 'METAR';
+  String? _error;
+
   @override
-  Widget build(BuildContext context) => Page(title: 'Weather', child: [
-    const SearchField(hint: 'Search airport by ICAO / IATA / name...'),
-    const SizedBox(height: 14), const Tabs(labels: ['METAR', 'TAF', 'SIGMET', 'MAP']),
-    const SizedBox(height: 16),
-    const Info(title: 'Airport weather lookup', body: 'Enter an ICAO code such as OIII to request current reports.', icon: Icons.flight_takeoff),
-    const Info(title: 'Original report', body: 'The exact source METAR / TAF text will appear here.', icon: Icons.code),
-    const Info(title: 'English interpretation', body: 'A clear English explanation will appear here.', icon: Icons.translate),
-    const Info(title: 'تفسیر فارسی', body: 'ترجمه و تفسیر فارسی گزارش در این قسمت نمایش داده می‌شود.', icon: Icons.language),
-    LanguageChoiceCard(value: language, onChanged: (v) => setState(() => language = v)),
-    const Text('Selected language: translation will be shown when the interpretation service is connected.', style: TextStyle(color: Colors.white54, fontSize: 11)),
-    const Text('Prototype only — no live operational weather feed or translation service is connected.', style: TextStyle(color: gold, fontSize: 11)),
-  ]);
+  void initState() {
+    super.initState();
+    _loadFeed();
+  }
+
+  @override
+  void dispose() {
+    _icaoController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadFeed() async {
+    setState(() { _loading = true; _error = null; });
+    try {
+      final response = await http.get(Uri.parse(feedUrl), headers: {'Cache-Control': 'no-cache'})
+          .timeout(const Duration(seconds: 20));
+      if (response.statusCode != 200) {
+        throw Exception('Live data feed HTTP ${response.statusCode}');
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map<String, dynamic>) throw Exception('Invalid live data format');
+      if (!mounted) return;
+      setState(() { _feed = decoded; _loading = false; });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = 'دریافت اطلاعات آنلاین ناموفق بود. اتصال اینترنت را بررسی کنید یا کمی بعد دوباره تلاش کنید.\n$e'; });
+    }
+  }
+
+  String _reportForSelection() {
+    final icao = _icaoController.text.trim().toUpperCase();
+    if (_kind == 'SIGMET') {
+      final items = _feed['sigmet'];
+      if (items is List) {
+        final matching = items.where((item) {
+          final s = item.toString().toUpperCase();
+          return s.contains(icao) || icao.isEmpty;
+        }).map((e) => e.toString()).toList();
+        return matching.isEmpty ? 'No current SIGMET bulletin found for $icao.' : matching.join('\n\n');
+      }
+      return 'No SIGMET data in the current feed.';
+    }
+    final key = _kind.toLowerCase();
+    final data = _feed[key];
+    if (data is Map) return (data[icao] ?? '').toString();
+    return '';
+  }
+
+  String _decodeMetar(String raw) {
+    final parts = <String>[];
+    final wind = RegExp(r'\\b(\\d{3}|VRB)(\\d{2,3})(?:G(\\d{2,3}))?KT\\b').firstMatch(raw);
+    if (wind != null) {
+      final dir = wind.group(1) == 'VRB' ? 'متغیر' : 'از سمت ${wind.group(1)} درجه';
+      parts.add('باد: $dir با سرعت ${wind.group(2)} گره' +
+          (wind.group(3) == null ? '' : '، تندباد تا ${wind.group(3)} گره'));
+    }
+    final vis = RegExp(r'\\b(9999|[0-9]{4})\\b').firstMatch(raw);
+    if (vis != null) parts.add(vis.group(1) == '9999'
+        ? 'دید افقی: ۱۰ کیلومتر یا بیشتر'
+        : 'دید افقی گزارش‌شده: ${vis.group(1)} متر');
+    final temp = RegExp(r'\\b(M?\\d{2})/(M?\\d{2})\\b').firstMatch(raw);
+    if (temp != null) {
+      String c(String v) => v.startsWith('M') ? '-${v.substring(1)}' : v;
+      parts.add('دما: ${c(temp.group(1)!)}°C، نقطه شبنم: ${c(temp.group(2)!)}°C');
+    }
+    final qnh = RegExp(r'\\bQ(\\d{4})\\b').firstMatch(raw);
+    final alt = RegExp(r'\\bA(\\d{4})\\b').firstMatch(raw);
+    if (qnh != null) parts.add('QNH: ${qnh.group(1)} هکتوپاسکال');
+    if (alt != null) parts.add('Altimeter: ${alt.group(1)} اینچ جیوه');
+    final clouds = RegExp(r'\\b(FEW|SCT|BKN|OVC)(\\d{3})(CB|TCU)?\\b').allMatches(raw);
+    for (final m in clouds) {
+      const labels = {'FEW':'کم', 'SCT':'پراکنده', 'BKN':'نیمه‌ابری تا ابری', 'OVC':'تمام‌ابری'};
+      parts.add('ابر: ${labels[m.group(1)]} در ${int.parse(m.group(2)!) * 100} پا' +
+          (m.group(3) == null ? '' : '، همراه ${m.group(3)}'));
+    }
+    return parts.isEmpty ? 'تفسیر خودکار در دسترس نیست؛ متن اصلی گزارش را ملاک قرار دهید.' : parts.join('\n');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final icao = _icaoController.text.trim().toUpperCase();
+    final raw = _reportForSelection();
+    final updated = _feed['updatedAt']?.toString() ?? '—';
+    return Page(title: 'Weather', child: [
+      TextField(
+        controller: _icaoController,
+        textCapitalization: TextCapitalization.characters,
+        decoration: InputDecoration(
+          filled: true, fillColor: navy2, prefixIcon: const Icon(Icons.search, color: gold),
+          hintText: 'ICAO code e.g. OIII',
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        onSubmitted: (_) => setState(() {}),
+      ),
+      const SizedBox(height: 12),
+      Wrap(spacing: 8, children: ['METAR','TAF','SIGMET'].map((v) =>
+        ChoiceChip(label: Text(v), selected: _kind == v,
+          onSelected: (_) => setState(() => _kind = v))).toList()),
+      const SizedBox(height: 12),
+      Row(children: [
+        Expanded(child: Text('Source: Aviation Weather Center (NOAA)', style: const TextStyle(color: cyan, fontSize: 11))),
+        IconButton(onPressed: _loading ? null : _loadFeed, icon: const Icon(Icons.refresh, color: gold)),
+      ]),
+      Text('Last feed update: $updated UTC', style: const TextStyle(color: Colors.white54, fontSize: 11)),
+      if (_loading) const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator())),
+      if (_error != null) Info(title: 'Connection error', body: _error!, icon: Icons.cloud_off),
+      if (!_loading && _error == null && raw.trim().isEmpty)
+        Info(title: 'No report available', body: 'No current $_kind bulletin was found for $icao in the latest feed. This does not mean the airport is clear or has no operational restrictions.', icon: Icons.info_outline),
+      if (!_loading && raw.trim().isNotEmpty) ...[
+        Info(title: 'Original $_kind report — $icao', body: raw, icon: Icons.code),
+        if (_kind == 'METAR')
+          Info(title: 'تفسیر کمکی فارسی', body: _decodeMetar(raw), icon: Icons.translate),
+        const Text('اصل پیام هوانوردی بدون تغییر نمایش داده شده است. این اطلاعات صرفاً کمکی است و جایگزین منابع رسمی عملیاتی و briefing معتبر نیست.',
+          style: TextStyle(color: gold, fontSize: 11)),
+      ],
+    ]);
+  }
 }
 
-class NotamPage extends StatefulWidget {
+class NotamPage extends StatelessWidget {
   const NotamPage({super.key});
   @override
-  State<NotamPage> createState() => _NotamPageState();
-}
-class _NotamPageState extends State<NotamPage> {
-  String language = 'Spanish';
-  @override
-  Widget build(BuildContext context) => Page(title: 'NOTAM', child: [
-    const Tabs(labels: ['AIRPORT', 'FIR', 'ROUTE']),
-    const SizedBox(height: 14), const SearchField(hint: 'Search ICAO, FIR, route or NOTAM number...'),
-    const Info(title: 'Search filters', body: 'Validity • Issue time • Subject • Active / expired', icon: Icons.filter_alt_outlined),
-    const Info(title: 'NOTAM results', body: 'Original text will be preserved with separate English and Persian explanations.', icon: Icons.info_outline),
-    const Info(title: 'English interpretation', body: 'A clear English explanation will appear here.', icon: Icons.translate),
-    const Info(title: 'تفسیر فارسی', body: 'ترجمه و تفسیر فارسی NOTAM در این قسمت نمایش داده می‌شود.', icon: Icons.language),
-    LanguageChoiceCard(value: language, onChanged: (v) => setState(() => language = v)),
-    const Text('Selected language: translation will be shown when the interpretation service is connected.', style: TextStyle(color: Colors.white54, fontSize: 11)),
-    const Text('Iran and international NOTAM data access must be validated before live results are enabled.', style: TextStyle(color: gold, fontSize: 11)),
+  Widget build(BuildContext context) => const Page(title: 'NOTAM', child: [
+    Info(title: 'NOTAM data source', body: 'اتصال به منبع رسمی NOTAM ایران و دسترسی بین‌المللی هنوز تأیید نشده است. برای جلوگیری از نمایش اطلاعات ناقص یا غیرمعتبر، در این نسخه NOTAM زنده نمایش داده نمی‌شود.', icon: Icons.info_outline),
+    Info(title: 'Operational notice', body: 'برای تصمیم‌گیری پروازی و کنترل ترافیک هوایی، فقط از سامانه‌ها و کانال‌های رسمی AIS/NOTAM استفاده کنید.', icon: Icons.warning_amber_outlined),
   ]);
 }
-
 
 class LanguageChoiceCard extends StatelessWidget {
   final String value;
