@@ -197,8 +197,7 @@ class WeatherPage extends StatefulWidget {
 }
 
 class _WeatherPageState extends State<WeatherPage> {
-  static const feedUrl = 'https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json';
-  final _icaoController = TextEditingController(text: 'OIII');
+  static const feedUrl = 'https://raw.githubusercontent.com/shirzadiutec-source/PILOT_ATC_APK_WEB_1.0.1/live-data/data/aviation.json';  final _icaoController = TextEditingController(text: 'OIII');
   Map<String, dynamic> _feed = {};
   bool _loading = false;
   String _kind = 'METAR';
@@ -275,36 +274,53 @@ class _WeatherPageState extends State<WeatherPage> {
     return '';
   }
 
-  String _decodeMetar(String raw) {
-    final parts = <String>[];
+  Map<String, String> _decodeMetarBoth(String raw) {
+    final fa = <String>[];
+    final en = <String>[];
     final wind = RegExp(r'\b(\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?KT\b').firstMatch(raw);
     if (wind != null) {
-      final dir = wind.group(1) == 'VRB' ? 'متغیر' : 'از سمت ${wind.group(1)} درجه';
-      parts.add('باد: $dir با سرعت ${wind.group(2)} گره' +
-          (wind.group(3) == null ? '' : '، تندباد تا ${wind.group(3)} گره'));
+      final direction = wind.group(1) == 'VRB' ? 'متغیر' : 'از سمت \${wind.group(1)} درجه';
+      final directionEn = wind.group(1) == 'VRB' ? 'variable direction' : 'from \${wind.group(1)} degrees';
+      final gustFa = wind.group(3) == null ? '' : '، تندباد تا \${wind.group(3)} گره';
+      final gustEn = wind.group(3) == null ? '' : ', gusting to \${wind.group(3)} knots';
+      fa.add('باد: $direction با سرعت \${wind.group(2)} گره$gustFa');
+      en.add('Wind: $directionEn at \${wind.group(2)} knots$gustEn.');
     }
     final vis = RegExp(r'\b(9999|[0-9]{4})\b').firstMatch(raw);
-    if (vis != null) parts.add(vis.group(1) == '9999'
-        ? 'دید افقی: ۱۰ کیلومتر یا بیشتر'
-        : 'دید افقی گزارش‌شده: ${vis.group(1)} متر');
+    if (vis != null) {
+      fa.add(vis.group(1) == '9999' ? 'دید افقی: ۱۰ کیلومتر یا بیشتر' : 'دید افقی گزارش‌شده: \${vis.group(1)} متر');
+      en.add(vis.group(1) == '9999' ? 'Prevailing visibility: 10 km or more.' : 'Reported visibility: \${vis.group(1)} metres.');
+    }
     final temp = RegExp(r'\b(M?\d{2})/(M?\d{2})\b').firstMatch(raw);
     if (temp != null) {
-      String c(String v) => v.startsWith('M') ? '-${v.substring(1)}' : v;
-      parts.add('دما: ${c(temp.group(1)!)}°C، نقطه شبنم: ${c(temp.group(2)!)}°C');
+      String c(String v) => v.startsWith('M') ? '-\${v.substring(1)}' : v;
+      fa.add('دما: \${c(temp.group(1)!)}°C، نقطه شبنم: \${c(temp.group(2)!)}°C');
+      en.add('Temperature: \${c(temp.group(1)!)}°C; dew point: \${c(temp.group(2)!)}°C.');
     }
     final qnh = RegExp(r'\bQ(\d{4})\b').firstMatch(raw);
     final alt = RegExp(r'\bA(\d{4})\b').firstMatch(raw);
-    if (qnh != null) parts.add('QNH: ${qnh.group(1)} هکتوپاسکال');
-    if (alt != null) parts.add('Altimeter: ${alt.group(1)} اینچ جیوه');
-    final clouds = RegExp(r'\b(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?\b').allMatches(raw);
-    for (final m in clouds) {
-      const labels = {'FEW':'کم', 'SCT':'پراکنده', 'BKN':'نیمه‌ابری تا ابری', 'OVC':'تمام‌ابری'};
-      parts.add('ابر: ${labels[m.group(1)]} در ${int.parse(m.group(2)!) * 100} پا' +
-          (m.group(3) == null ? '' : '، همراه ${m.group(3)}'));
+    if (qnh != null) {
+      fa.add('QNH: \${qnh.group(1)} هکتوپاسکال');
+      en.add('QNH: \${qnh.group(1)} hPa.');
     }
-    return parts.isEmpty ? 'تفسیر خودکار در دسترس نیست؛ متن اصلی گزارش را ملاک قرار دهید.' : parts.join('\n');
+    if (alt != null) {
+      fa.add('تنظیم ارتفاع‌سنج: \${alt.group(1)} اینچ جیوه');
+      en.add('Altimeter setting: \${alt.group(1)} inches of mercury.');
+    }
+    final clouds = RegExp(r'\b(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?\b').allMatches(raw);
+    const labelsFa = {'FEW':'کم', 'SCT':'پراکنده', 'BKN':'نیمه‌ابری تا ابری', 'OVC':'تمام‌ابری'};
+    const labelsEn = {'FEW':'few clouds', 'SCT':'scattered clouds', 'BKN':'broken cloud', 'OVC':'overcast'};
+    for (final m in clouds) {
+      final height = int.parse(m.group(2)!) * 100;
+      final extra = m.group(3) == null ? '' : ' \${m.group(3)}';
+      fa.add('ابر: \${labelsFa[m.group(1)]} در $height پا$extra');
+      en.add('Cloud: \${labelsEn[m.group(1)]} at $height ft$extra.');
+    }
+    return {
+      'fa': fa.isEmpty ? 'تفسیر خودکار در دسترس نیست؛ متن اصلی گزارش را ملاک قرار دهید.' : fa.join('\n'),
+      'en': en.isEmpty ? 'Automatic interpretation is unavailable; refer to the original report.' : en.join('\n'),
+    };
   }
-
   @override
   Widget build(BuildContext context) {
     final icao = _icaoController.text.trim().toUpperCase();
@@ -323,6 +339,9 @@ class _WeatherPageState extends State<WeatherPage> {
       ),
       const SizedBox(height: 5),
       const Text('پوشش جهانی گزارش‌های موجود؛ کد چهارحرفی ICAO فرودگاه را وارد کنید.', style: TextStyle(color: Colors.white60, fontSize: 11)),
+      if (icao.length == 4)
+        Padding(padding: const EdgeInsets.only(top: 5), child: Text(_airportName(icao),
+          style: const TextStyle(color: gold, fontWeight: FontWeight.w600, fontSize: 12))),
       const SizedBox(height: 12),
       Wrap(spacing: 8, children: ['METAR','TAF','SIGMET'].map((v) =>
         ChoiceChip(label: Text(v), selected: _kind == v,
@@ -339,8 +358,10 @@ class _WeatherPageState extends State<WeatherPage> {
         Info(title: 'No report available', body: 'No current $_kind bulletin was found for $icao in the latest feed. This does not mean the airport is clear or has no operational restrictions.', icon: Icons.info_outline),
       if (!_loading && raw.trim().isNotEmpty) ...[
         Info(title: 'Original $_kind report — $icao', body: raw, icon: Icons.code),
-        if (_kind == 'METAR')
-          Info(title: 'تفسیر کمکی فارسی', body: _decodeMetar(raw), icon: Icons.translate),
+        if (_kind == 'METAR') ...[
+          Info(title: 'Interpretation — English', body: _decodeMetarBoth(raw)['en']!, icon: Icons.translate),
+          Info(title: 'تفسیر فارسی', body: _decodeMetarBoth(raw)['fa']!, icon: Icons.translate),
+        ],
         const Text('اصل پیام هوانوردی بدون تغییر نمایش داده شده است. این اطلاعات صرفاً کمکی است و جایگزین منابع رسمی عملیاتی و briefing معتبر نیست.',
           style: TextStyle(color: gold, fontSize: 11)),
       ],
@@ -348,15 +369,152 @@ class _WeatherPageState extends State<WeatherPage> {
   }
 }
 
-class NotamPage extends StatelessWidget {
+class NotamPage extends StatefulWidget {
   const NotamPage({super.key});
   @override
-  Widget build(BuildContext context) => const Page(title: 'NOTAM', child: [
-    Info(title: 'NOTAM data source', body: 'اتصال به منبع رسمی NOTAM ایران و دسترسی بین‌المللی هنوز تأیید نشده است. برای جلوگیری از نمایش اطلاعات ناقص یا غیرمعتبر، در این نسخه NOTAM زنده نمایش داده نمی‌شود.', icon: Icons.info_outline),
-    Info(title: 'Operational notice', body: 'برای تصمیم‌گیری پروازی و کنترل ترافیک هوایی، فقط از سامانه‌ها و کانال‌های رسمی AIS/NOTAM استفاده کنید.', icon: Icons.warning_amber_outlined),
-  ]);
+  State<NotamPage> createState() => _NotamPageState();
 }
 
+class _NotamPageState extends State<NotamPage> {
+  final _locationController = TextEditingController(text: 'OIII');
+  bool _loading = false;
+  String? _error;
+  List<Map<String, dynamic>> _notams = [];
+  int? _total;
+  String? _searchedLocation;
+
+  @override
+  void dispose() { _locationController.dispose(); super.dispose(); }
+
+  Future<void> _searchNotams() async {
+    final location = _locationController.text.trim().toUpperCase();
+    if (!RegExp(r'^[A-Z0-9]{4}$').hasMatch(location)) {
+      setState(() => _error = 'کد ICAO فرودگاه یا FIR باید چهار کاراکتر باشد.');
+      return;
+    }
+    setState(() { _loading = true; _error = null; _notams = []; _total = null; });
+    try {
+      final now = DateTime.now().toUtc().millisecondsSinceEpoch ~/ 1000;
+      final uri = Uri.https('api.autorouter.aero', '/v1.0/notam', {
+        'itemas': jsonEncode([location]), 'offset': '0', 'limit': '50',
+        'startvalidity': '$now', 'endvalidity': '\${now + 30 * 24 * 60 * 60}',
+      });
+      final response = await http.get(uri, headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 25));
+      if (response.statusCode != 200) {
+        throw Exception('HTTP \${response.statusCode}. ممکن است API به مجوز دسترسی نیاز داشته باشد.');
+      }
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map) throw Exception('ساختار پاسخ NOTAM معتبر نیست.');
+      final rows = decoded['rows'];
+      final records = rows is List
+          ? rows.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+          : <Map<String, dynamic>>[];
+      if (!mounted) return;
+      setState(() {
+        _notams = records;
+        _total = int.tryParse('\${decoded['total'] ?? records.length}');
+        _searchedLocation = location;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() { _loading = false; _error = 'دریافت آنلاین NOTAM انجام نشد: $e'; });
+    }
+  }
+
+  String _utc(dynamic value) {
+    final seconds = int.tryParse('$value');
+    if (seconds == null || seconds <= 0) return '—';
+    return DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true)
+        .toIso8601String().replaceFirst('T', ' ').substring(0, 16) + ' UTC';
+  }
+
+  Map<String, String> _interpret(Map<String, dynamic> item) {
+    final raw = (item['iteme'] ?? '').toString().trim();
+    const glossary = <String, List<String>>{
+      'RWY':['runway','باند پروازی'], 'TWY':['taxiway','مسیر خزش'],
+      'CLSD':['closed','بسته'], 'U/S':['unserviceable','غیرقابل استفاده'],
+      'NOT AVBL':['not available','در دسترس نیست'], 'AVBL':['available','در دسترس است'],
+      'WIP':['work in progress','عملیات عمرانی در حال انجام'], 'OBST':['obstacle','مانع'],
+      'LGT':['lighting','روشنایی'], 'PAPI':['precision approach path indicator','سامانه نشان‌دهنده مسیر تقرب دقیق'],
+      'ILS':['instrument landing system','سامانه فرود با دستگاه'], 'VOR':['VHF omnidirectional radio range','سامانه کمک‌ناوبری VOR'],
+      'DLY':['daily','روزانه'], 'BTN':['between','بین'], 'EXC':['except','به‌استثنای'],
+      'TWR':['control tower','برج مراقبت'], 'ATS':['air traffic services','خدمات ترافیک هوایی'],
+      'FIR':['flight information region','منطقه اطلاعات پرواز'], 'SFC':['surface','سطح زمین'],
+      'GND':['ground','زمین'], 'MIL':['military','نظامی'], 'HRS':['hours','ساعت'],
+    };
+    var en = raw;
+    var fa = raw;
+    for (final entry in glossary.entries) {
+      en = en.replaceAll(entry.key, entry.value[0]);
+      fa = fa.replaceAll(entry.key, entry.value[1]);
+    }
+    return {
+      'en': en.isEmpty ? 'No plain-language interpretation available.' : 'Abbreviation aid: $en',
+      'fa': fa.isEmpty ? 'تفسیر متنی در دسترس نیست.' : 'راهنمای اختصارات: $fa',
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) => Page(title: 'NOTAM', child: [
+    TextField(
+      controller: _locationController,
+      textCapitalization: TextCapitalization.characters,
+      decoration: InputDecoration(
+        filled: true, fillColor: navy2, prefixIcon: const Icon(Icons.search, color: gold),
+        hintText: 'Airport / FIR ICAO code e.g. OIII / EDDF',
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14))),
+      onSubmitted: (_) => _searchNotams(),
+    ),
+    const SizedBox(height: 8),
+    const Text('Search active NOTAMs by four-character ICAO airport or FIR identifier.',
+      style: TextStyle(color: Colors.white60, fontSize: 11)),
+    const SizedBox(height: 8),
+    SizedBox(width: double.infinity, child: FilledButton.icon(
+      onPressed: _loading ? null : _searchNotams,
+      icon: const Icon(Icons.travel_explore), label: const Text('Search online NOTAMs'),
+      style: FilledButton.styleFrom(backgroundColor: gold, foregroundColor: navy))),
+    const SizedBox(height: 10),
+    const Info(title: 'Online source', body: 'Autorouter API. The provider documents its NOTAM feed as sourced from EUROCONTROL EAD; distribution may not include every national/local notice.', icon: Icons.cloud_done),
+    if (_loading) const Padding(padding: EdgeInsets.all(24), child: Center(child: CircularProgressIndicator())),
+    if (_error != null) Info(title: 'Online connection issue', body: _error!, icon: Icons.cloud_off),
+    if (!_loading && _searchedLocation != null && _error == null)
+      Info(title: 'Search result', body: '$_total NOTAM record(s) returned for $_searchedLocation.', icon: Icons.info_outline),
+    if (!_loading && _searchedLocation != null && _notams.isEmpty && _error == null)
+      const Info(title: 'No records returned', body: 'No records were returned by this source. This does not prove that no NOTAM exists; verify with the responsible State AIS/official briefing service.', icon: Icons.warning_amber_outlined),
+    for (final item in _notams) ...[
+      Builder(builder: (context) {
+        final id = '\${item['series'] ?? ''}\${item['number'] ?? ''}/\${item['year'] ?? ''}';
+        final loc = item['itema'] is List ? (item['itema'] as List).join(', ') : '\${item['itema'] ?? _searchedLocation}';
+        final raw = (item['iteme'] ?? 'No item E text returned.').toString();
+        final translated = _interpret(item);
+        return Card(
+          color: navy2, margin: const EdgeInsets.only(bottom: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: cyan.withOpacity(.25))),
+          child: Padding(padding: const EdgeInsets.all(14), child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(id.isEmpty ? 'NOTAM' : id, style: const TextStyle(color: gold, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 5),
+              Text('Location: $loc • FIR: \${item['fir'] ?? '—'}', style: const TextStyle(color: cyan, fontSize: 11)),
+              Text('Validity: \${_utc(item['startvalidity'])} — \${_utc(item['endvalidity'])}', style: const TextStyle(color: Colors.white60, fontSize: 10)),
+              const Divider(color: Colors.white24),
+              const Text('ORIGINAL NOTAM — ITEM E', style: TextStyle(color: gold, fontWeight: FontWeight.bold, fontSize: 11)),
+              SelectableText(raw, style: const TextStyle(color: Colors.white, fontSize: 12)),
+              const SizedBox(height: 10),
+              const Text('English interpretation', style: TextStyle(color: cyan, fontWeight: FontWeight.bold)),
+              Text(translated['en']!, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+              const SizedBox(height: 8),
+              const Text('تفسیر فارسی', style: TextStyle(color: cyan, fontWeight: FontWeight.bold)),
+              Text(translated['fa']!, style: const TextStyle(color: Colors.white70, fontSize: 12)),
+            ])));
+      }),
+    ],
+    const SizedBox(height: 8),
+    const Text('Interpretations are an automated abbreviation aid, not an approved operational briefing. Always verify validity and completeness through the official AIS/PIB of the responsible State.',
+      style: TextStyle(color: gold, fontSize: 11)),
+  ]);
+}
 class LanguageChoiceCard extends StatelessWidget {
   final String value;
   final ValueChanged<String> onChanged;
@@ -397,8 +555,7 @@ Map<String, String> _supabaseHeaders() => {
   'Authorization': 'Bearer $supabasePublicKey',
 };
 
-class ReferencePage extends StatefulWidget {
-  const ReferencePage({super.key});
+class ReferencePage extends StatefulWidget {  const ReferencePage({super.key});
   @override
   State<ReferencePage> createState() => _ReferencePageState();
 }
@@ -597,8 +754,7 @@ class StorePage extends StatelessWidget {
     StoreFolder(title: 'PILOT ACCESSORY', subtitle: 'Equipment and accessories for pilots', icon: Icons.flight_takeoff),
     StoreFolder(title: 'TRAINING MATERIAL', subtitle: 'Courses, notes and training resources', icon: Icons.school_outlined),
     const SizedBox(height: 8),
-    const Text('Product listings will appear here when the online store catalogue is connected.', style: TextStyle(color: Colors.white54, fontSize: 11), textAlign: TextAlign.center),
-  ]);
+    const Text('Product listings will appear here when the online store catalogue is connected.', style: TextStyle(color: Colors.white54, fontSize: 11), textAlign: TextAlign.center),  ]);
 }
 
 class StoreFolder extends StatelessWidget {
