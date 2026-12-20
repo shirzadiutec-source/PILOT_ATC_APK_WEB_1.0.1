@@ -1,0 +1,39 @@
+name: Refresh live aviation data
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/10 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-live-aviation-data
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Fetch current aviation weather
+        run: python .github/scripts/refresh_aviation_data.py
+      - name: Publish feed branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan live-data
+          git rm -rf . >/dev/null 2>&1 || true
+          mkdir -p data
+          cp /tmp/aviation.json data/aviation.json
+          git add data/aviation.json
+          git commit -m "Refresh live aviation data"
+          git push --force origin HEAD:live-data
