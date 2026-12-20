@@ -131,8 +131,8 @@ class _WeatherPageState extends State<WeatherPage> {
   Future<void> _loadFeed() async {
     setState(() { _loading = true; _error = null; });
     try {
-      final response = await http.get(Uri.parse(feedUrl), headers: {'Cache-Control': 'no-cache'})
-          .timeout(const Duration(seconds: 20));
+      final feedUri = Uri.parse(feedUrl).replace(queryParameters: {'t': DateTime.now().millisecondsSinceEpoch.toString()});
+      final response = await http.get(feedUri).timeout(const Duration(seconds: 20));
       if (response.statusCode != 200) {
         throw Exception('Live data feed HTTP ${response.statusCode}');
       }
