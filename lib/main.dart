@@ -356,7 +356,7 @@ class _ReferencePageState extends State<ReferencePage> {
       return q.isEmpty || text.contains(q);
     }).toList();
     final categories = q.isEmpty ? referenceCategories.toList()
-        : filtered.map((d) => (d['category'] ?? 'Other Documents').toString()).toSet().toList()..sort();
+        : (filtered.map((d) => (d['category'] ?? 'Other Documents').toString()).toSet().toList()..sort());
     return Page(title: 'Reference Center', child: [
       TextField(
         onChanged: (v) => setState(() => search = v),
